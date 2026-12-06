@@ -1,0 +1,10 @@
+# 本地凭据与临时文件，禁止提交
+gitee*.txt
+supabase*.txt
+仓库地址.txt
+*.zip
+
+# 其他本地草稿
+益昆公司车间报工系统test.html
+贴花车间生产量记录test-jcq.html
+陶瓷工厂生产进度看板 - 原文件勿动.html

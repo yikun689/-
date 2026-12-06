@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>车间报工系统-益昆公司</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#f5f1ea;--panel:#fffdfa;--ink:#231e18;--muted:#7b7065;--line:#e8dfd2;
+  --clay:#b45f3c;--clay-dark:#9c4d2f;--clay-2:#d3855c;--clay-soft:#f3e2d8;
+  --green:#2f7d54;--green-soft:#e6f1ea;--amber:#a8701c;--amber-soft:#fbf0dc;
+  --radius:18px;--shadow:0 18px 40px rgba(58,40,24,.12);
+}
+html,body{margin:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  color:var(--ink);background:
+    radial-gradient(1100px 480px at 88% -12%, #fdf3e7 0%, rgba(253,243,231,0) 62%),
+    radial-gradient(900px 420px at -10% 10%, #f7efe4 0%, rgba(247,239,228,0) 55%),var(--bg);
+  -webkit-font-smoothing:antialiased;font-size:14.5px;line-height:1.5;
+}
+button{font-family:inherit}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:12px 32px;background:rgba(245,241,234,.84);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{width:42px;height:42px;border-radius:13px;flex:none;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(150deg,#c4704a,#98492c);box-shadow:0 8px 18px rgba(180,95,60,.28)}
+.brand h1{font-size:16px;margin:0;letter-spacing:.02em;white-space:nowrap}
+.brand p{margin:1px 0 0;font-size:12px;color:var(--muted)}
+.month-chip{font-size:12.5px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);white-space:nowrap}
+main{max-width:1080px;margin:0 auto;padding:30px 32px 72px}
+.eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:.16em;color:var(--clay);font-weight:700}
+.hero{margin-bottom:22px}
+.hero h1{margin:0;font-size:clamp(24px,3vw,30px);line-height:1.25;letter-spacing:-.01em}
+.hero .sub{margin:8px 0 0;color:var(--muted);font-size:13.5px;max-width:620px}
+.entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.entry{appearance:none;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.entry:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#decab9}
+.entry:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.entry-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:var(--clay);background:var(--clay-soft);margin-bottom:14px}
+.entry h3{margin:0;font-size:17px}
+.entry p{margin:4px 0 14px;font-size:12.5px;color:var(--muted)}
+.entry-foot{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.entry-go{font-weight:600;color:var(--clay)}
+.panel{display:none}
+.panel.active{display:block}
+#panel-report{margin-top:34px;padding-top:28px;border-top:1px solid var(--line);}
+#panel-reportview{margin-top:34px;padding-top:28px;border-top:1px solid var(--line)}
+body.standalone #panel-report{margin-top:0;padding-top:0;border-top:0}
+body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
+.panel-title{margin:0 0 4px;font-size:17px}
+.panel-desc{margin:0 0 18px;font-size:12.5px;color:var(--muted)}
+.crumbs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:14px}
+.crumb{border:0;background:none;color:var(--clay);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:4px 8px;border-radius:8px}
+.crumb:hover{background:var(--clay-soft)}
+.crumb.current{color:var(--ink);cursor:default}
+.crumb.current:hover{background:none}
+.crumb-sep{color:#c3b5a5;font-size:12px}
+.nav-list{display:flex;flex-direction:column;gap:10px}
+.nav-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;font:inherit;
+  color:inherit;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;transition:.15s}
+.nav-row:hover{border-color:#dcc3b3;background:#fffaf3;transform:translateX(2px)}
+.nav-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nav-name{font-weight:600;font-size:14.5px}
+.nav-sub{font-size:12px;color:var(--muted)}
+.nav-meta{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.nav-row .nav-sum{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.nav-row .sum-line{display:flex;align-items:flex-start;gap:6px;font-size:11.5px}
+.nav-row .sum-label{flex:none;font-weight:700;color:var(--clay);background:var(--clay-soft);border-radius:6px;padding:0 7px;white-space:nowrap}
+.nav-row .sum-items{min-width:0;color:var(--ink)}
+.nav-row .sum-items.none{color:var(--muted)}
+.nav-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.nav-grid.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.nav-grid.five .nav-card{padding:14px}
+.nav-grid.five .nav-card .nav-name{font-size:15px;margin-bottom:2px}
+.nav-grid.five .nav-card .nav-sub{margin-bottom:8px}
+.nav-grid.five .nav-card .nav-meta{font-size:12px}
+.nav-card{appearance:none;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--radius);padding:18px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.nav-card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#decab9}
+.nav-card:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.nav-card .nav-name{display:block;font-size:16px;margin-bottom:4px}
+.nav-card .nav-sub{display:block;font-size:12px;color:var(--muted);margin-bottom:12px}
+.nav-card .nav-meta{display:block;font-size:12.5px;font-weight:600;color:var(--clay)}
+.form-card{background:#faf5ec;border:1px solid #eedfce;border-radius:16px;padding:20px;margin-bottom:24px}
+.form-card h3{margin:0 0 16px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.form-card h3 span{font-size:11.5px;font-weight:500;color:var(--muted)}
+.form-grid{display:grid;grid-template-columns:110px 1.4fr 1fr 1fr;gap:12px}
+.form-grid.two{grid-template-columns:110px 1.1fr 1.3fr 120px}
+.form-grid.report{grid-template-columns:repeat(4,minmax(0,1fr))}
+.form-grid.query{grid-template-columns:repeat(5,minmax(0,1fr))}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:11.5px;color:var(--muted);font-weight:600}
+.field input,.field select{height:42px;border:1px solid #e3d7c6;border-radius:11px;background:#fff;padding:0 12px;
+  font:inherit;font-size:13.5px;color:var(--ink);width:100%;transition:.15s}
+.field input:focus,.field select:focus{outline:none;border-color:var(--clay-2);box-shadow:0 0 0 3px rgba(180,95,60,.14)}
+.field input[readonly]{background:#f3ebdf;color:var(--muted);cursor:default}
+.form-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:16px}
+.form-tip{font-size:11.5px;color:var(--muted);margin-right:auto}
+.btn{border:0;border-radius:11px;padding:10px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s;
+  display:inline-flex;align-items:center;gap:7px}
+.btn.primary{background:linear-gradient(140deg,#c06a45,#a45230);color:#fff;box-shadow:0 10px 20px rgba(180,95,60,.24)}
+.btn.primary:hover{transform:translateY(-1px)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.ghost:hover{background:#f3ece2}
+.list-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.list-head h3{margin:0;font-size:14px}
+.list-head span{font-size:12px;color:var(--muted)}
+.table-wrap{border:1px solid var(--line);border-radius:14px;overflow:auto;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{position:sticky;top:0;background:#faf4ea;color:var(--muted);font-size:11.5px;font-weight:700;
+  text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:10px 14px;border-bottom:1px solid #f4ecdf;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#fffaf2}
+td.num,th.num{text-align:right}
+.tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--clay-soft);color:var(--clay-dark)}
+.tag.off{background:#efe6d9;color:#8a7c6d}
+.money{font-weight:600}
+.link-btn{border:0;background:none;color:var(--clay);font-size:12.5px;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:7px}
+.link-btn:hover{background:var(--clay-soft)}
+.link-btn.del{color:#a4483f}
+.link-btn.del:hover{background:#f8e7e4}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,18px);opacity:0;pointer-events:none;background:#2a231c;color:#fff;
+  padding:12px 18px;border-radius:12px;font-size:13px;box-shadow:0 14px 34px rgba(0,0,0,.22);transition:.22s;z-index:999;max-width:calc(100vw - 40px);
+  display:flex;align-items:center;gap:12px}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.warn{background:#8a5410}
+.toast-act{border:0;background:rgba(255,255,255,.16);color:#fff;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.toast-act:hover{background:rgba(255,255,255,.3)}
+@media(max-width:860px){
+  .form-grid,.form-grid.two{grid-template-columns:1fr 1fr}
+  .form-grid.report{grid-template-columns:1fr 1fr}
+  .form-grid.query{grid-template-columns:1fr 1fr}
+}
+@media(max-width:640px){
+  .topbar{padding:10px 16px}
+  .brand p{display:none}
+  main{padding:20px 16px 60px}
+  .form-grid,.form-grid.two{grid-template-columns:1fr}
+  .form-grid.report{grid-template-columns:1fr}
+  .form-grid.query{grid-template-columns:1fr}
+  .nav-grid.five{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .month-chip{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20h16"></path><path d="M7 20V9l5-3 5 3v11"></path><path d="M10 20v-5h4v5"></path><path d="M7 9 4 7M17 9l3-2"></path>
+      </svg>
+    </span>
+    <div>
+      <h1>益昆公司 · 车间报工系统</h1>
+      <p>部门 / 员工 / 每日产量登记</p>
+    </div>
+  </div>
+  <span class="month-chip" id="countChip">共 0 条</span>
+</header>
+
+<main>
+  <section class="hero" id="hero">
+    <p class="eyebrow">PRODUCTION TRACKING</p>
+    <h1>各部门产量与登记进度</h1>
+  
+  </section>
+
+  <!-- 基础数据维护 -->
+  <section class="panel" id="panel-base">
+    <div id="baseView"></div>
+
+  <!-- 产品工序工价基础表 -->
+  <section class="panel" id="panel-price">
+    <h2 class="panel-title">产品工序工价基础表</h2>
+    <p class="panel-desc">序号自动编码，从 1 开始；工价统一保留两位小数。</p>
+
+    <div class="form-card">
+      <h3 id="formTitle">新增记录<span>序号由系统自动生成</span></h3>
+      <form id="priceForm" class="form-grid" onsubmit="return savePrice(event)">
+        <div class="field">
+          <label>序号</label>
+          <input id="f-no" readonly aria-label="序号（自动生成）">
+        </div>
+        <div class="field">
+          <label>品名</label>
+          <input id="f-name" placeholder="如 骨瓷碗" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>工序</label>
+          <input id="f-proc" placeholder="如 成型" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>工价（元）</label>
+          <input id="f-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" onblur="formatPrice(this)">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">保存后自动按序编号，工价显示为两位小数</span>
+          <button type="button" class="btn ghost" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消修改</button>
+          <button type="submit" class="btn primary" id="submitBtn">保存记录</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>产品工序工价基础表</h3>
+      <span id="priceHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:80px">序号</th>
+            <th>品名</th>
+            <th>工序</th>
+            <th class="num">工价（元）</th>
+            <th style="width:132px"></th>
+          </tr>
+        </thead>
+        <tbody id="priceBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 车间工人基础表 -->
+  <section class="panel" id="panel-worker">
+    <h2 class="panel-title">车间工人基础表</h2>
+    <p class="panel-desc">登记各生产车间所属的工人，供报工登记时选择。</p>
+
+    <div class="form-card">
+      <h3 id="workerFormTitle">新增记录<span>同一车间下工人不可重复</span></h3>
+      <form id="workerForm" class="form-grid two" onsubmit="return saveWorker(event)">
+        <div class="field">
+          <label>序号</label>
+          <input id="w-no" readonly aria-label="序号（自动生成）">
+        </div>
+        <div class="field">
+          <label>生产车间</label>
+          <select id="w-dept"></select>
+        </div>
+        <div class="field">
+          <label>工人</label>
+          <input id="w-name" placeholder="如 张建国" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>是否离职</label>
+          <select id="w-status">
+            <option value="在职">在职</option>
+            <option value="离职">离职</option>
+          </select>
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">保存后可在报工登记中选择该工人</span>
+          <button type="button" class="btn ghost" id="workerCancelBtn" style="display:none" onclick="cancelWorkerEdit()">取消修改</button>
+          <button type="submit" class="btn primary" id="workerSubmitBtn">保存记录</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>车间工人基础表</h3>
+      <span id="workerHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:80px">序号</th>
+            <th>生产车间</th>
+            <th>工人</th>
+            <th>是否离职</th>
+            <th style="width:132px"></th>
+          </tr>
+        </thead>
+        <tbody id="workerBody"></tbody>
+      </table>
+    </div>
+  </section>
+  </section>
+
+  <!-- 报工单 -->
+  <section class="panel" id="panel-report">
+    <div id="rpView"></div>
+  </section>
+
+  <!-- 报表查看 -->
+  <section class="panel" id="panel-reportview">
+    <div id="viewHome"></div>
+
+  <!-- 车间产量汇总表 -->
+  <section class="panel" id="panel-query">
+    <h2 class="panel-title">车间产量汇总表</h2>
+    <p class="panel-desc">按生产车间、工人、报工日期范围筛选，列表按「车间 + 工人 + 报工日期 + 品名」汇总总数量与总金额。</p>
+
+    <div class="form-card">
+      <h3>筛选条件<span>选择后结果即时更新</span></h3>
+      <div class="form-grid query">
+        <div class="field">
+          <label>生产车间</label>
+          <select id="q-dept" onchange="refreshQueryWorkers()"></select>
+        </div>
+        <div class="field">
+          <label>工人</label>
+          <select id="q-worker" onchange="renderQuery()"></select>
+        </div>
+        <div class="field">
+          <label>品名</label>
+          <select id="q-name" onchange="renderQuery()"></select>
+        </div>
+        <div class="field">
+          <label>开始日期</label>
+          <input id="q-from" type="date" onchange="renderQuery()">
+        </div>
+        <div class="field">
+          <label>结束日期</label>
+          <input id="q-to" type="date" onchange="renderQuery()">
+        </div>
+      </div>
+    </div>
+
+    <div class="list-head">
+      <h3>汇总结果</h3>
+      <span id="qHint">共 0 行</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>生产车间</th>
+            <th>工人</th>
+            <th>报工日期</th>
+            <th>品名</th>
+            <th class="num">总数量</th>
+            <th class="num">总金额</th>
+          </tr>
+        </thead>
+        <tbody id="queryBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 工资表 -->
+  <section class="panel" id="panel-salary">
+    <h2 class="panel-title">工资表</h2>
+    <p class="panel-desc">按生产车间、工序、工人及报工日期范围统计每位工人的报工明细与应发工资，工资 = 报工金额合计。</p>
+
+    <div class="form-card">
+      <h3>筛选条件<span>选择后结果即时更新</span></h3>
+      <div class="form-grid query">
+        <div class="field">
+          <label>生产车间</label>
+          <select id="sal-dept" onchange="refreshSalaryFilters()"></select>
+        </div>
+        <div class="field">
+          <label>工序</label>
+          <select id="sal-proc" onchange="renderSalary()"></select>
+        </div>
+        <div class="field">
+          <label>工人</label>
+          <select id="sal-worker" onchange="renderSalary()"></select>
+        </div>
+        <div class="field">
+          <label>开始日期</label>
+          <input id="s-from" type="date" onchange="renderSalary()">
+        </div>
+        <div class="field">
+          <label>结束日期</label>
+          <input id="s-to" type="date" onchange="renderSalary()">
+        </div>
+      </div>
+    </div>
+
+    <div class="list-head">
+      <h3>工资明细</h3>
+      <span id="sHint">共 0 行</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>工人</th>
+            <th>生产车间</th>
+            <th>工序</th>
+            <th>品名</th>
+            <th class="num">总板数</th>
+            <th class="num">每板</th>
+            <th class="num">总余数</th>
+            <th class="num">总数量</th>
+            <th class="num">工价（元）</th>
+            <th class="num">工资（元）</th>
+          </tr>
+        </thead>
+        <tbody id="salaryBody"></tbody>
+      </table>
+    </div>
+  </section>
+  </section>
+</main>
+
+<div id="toast" class="toast"><span id="toastMsg"></span><button type="button" class="toast-act" id="toastAct" style="display:none" onclick="undoDelete()">撤销</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const DEPTS = ['成型车间','擦水车间','上釉车间','贴花车间','包装车间'];
+const PRICE_KEY = 'ceramic_price_base_v1';
+const WORKER_KEY = 'ceramic_worker_base_v1';
+const REPORT_KEY = 'ceramic_report_v1';
+
+/* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
+const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co/rest/v1/';        // 例：https://xxxx.supabase.co
+const SUPABASE_ANON_KEY = 'sb_publishable_VapPdD7DRMoAhGboUB2qwA_XQPkKWnq';   // Settings → API → anon public
+const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report'};
+const db = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+const uid = () => (crypto.randomUUID
+  ? crypto.randomUUID()
+  : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+
+let priceRows = [];
+let workerRows = [];
+let reportRows = [];
+let editIndex = null;
+let workerEditIndex = null;
+let rpDept = null;
+let rpWorker = null;
+let rpEditIndex = null;
+let baseKind = null;
+let queryOpen = false;
+let salaryOpen = false;
+
+const fmtMoney = n => '¥' + Number(n).toFixed(2);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function loadStore(key){
+  try{
+    const data = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(data) ? data : [];
+  }catch(e){ return []; }
+}
+function saveStore(key, val){
+  try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){}
+}
+
+/* ---------- Supabase 云端读写 ---------- */
+async function cloudUpsert(kind, row){
+  if(!db) return;
+  const { error } = await db.from(CLOUD_TABLE[kind]).upsert(row);
+  if(error) toast('云端保存失败：' + error.message, 'warn');
+}
+
+async function cloudDelete(kind, row){
+  if(!db) return;
+  const { error } = await db.from(CLOUD_TABLE[kind]).delete().eq('id', row.id);
+  if(error) toast('云端删除失败：' + error.message, 'warn');
+}
+
+async function syncFromCloud(){
+  if(!db) return;
+  try{
+    const [p, w, r] = await Promise.all([
+      db.from('price_base').select('*').order('id'),
+      db.from('worker_base').select('*').order('id'),
+      db.from('report').select('*').order('date', {ascending: false})
+    ]);
+    const err = p.error || w.error || r.error;
+    if(err) throw err;
+
+    if(!p.data.length && priceRows.length){
+      const { error } = await db.from('price_base').upsert(priceRows);
+      if(error) throw error;
+    }else if(p.data.length){
+      priceRows = p.data.map(x => ({id: x.id, name: x.name, proc: x.proc, price: Number(x.price) || 0}));
+      saveStore(PRICE_KEY, priceRows);
+    }
+
+    if(!w.data.length && workerRows.length){
+      const { error } = await db.from('worker_base').upsert(workerRows);
+      if(error) throw error;
+    }else if(w.data.length){
+      workerRows = w.data.map(x => ({id: x.id, dept: x.dept, name: x.name, status: x.status === '离职' ? '离职' : '在职'}));
+      saveStore(WORKER_KEY, workerRows);
+    }
+
+    if(!r.data.length && reportRows.length){
+      const { error } = await db.from('report').upsert(reportRows);
+      if(error) throw error;
+    }else if(r.data.length){
+      reportRows = r.data.map(x => ({
+        id: x.id, date: x.date, dept: x.dept, worker: x.worker, name: x.name, proc: x.proc,
+        plates: Number(x.plates) || 0, per: Number(x.per) || 0, rest: Number(x.rest) || 0,
+        total: Number(x.total) || 0, price: Number(x.price) || 0, amount: Number(x.amount) || 0
+      }));
+      saveStore(REPORT_KEY, reportRows);
+    }
+
+    renderPrice();
+    renderWorker();
+    renderReportPanel();
+    refreshSalaryFilters();
+    refreshQueryWorkers();
+    renderBasePanel();
+    renderReportViewPanel();
+  }catch(e){
+    console.warn('[Supabase]', e);
+    toast('云端连接失败：' + (e.message || e), 'warn');
+  }
+}
+
+/* ---------- 独立窗口模式 ---------- */
+const QS = new URLSearchParams(location.search);
+const STANDALONE = QS.get('table');
+
+function updateCount(){
+  const chip = document.getElementById('countChip');
+  if(STANDALONE === 'price') chip.textContent = `共 ${priceRows.length} 条`;
+  else if(STANDALONE === 'worker') chip.textContent = `共 ${workerRows.length} 条`;
+  else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
+  else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条`;
+  else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
+  else if(STANDALONE === 'salary') chip.textContent = `共 ${reportRows.length} 条`;
+  else chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条 · 报工单 ${reportRows.length} 条`;
+}
+
+function setupMode(){
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary'].includes(STANDALONE);
+  if(!standalone){
+    document.getElementById('panel-base').classList.add('active');
+    document.getElementById('panel-report').classList.add('active');
+    document.getElementById('panel-reportview').classList.add('active');
+    return;
+  }
+  document.body.classList.add('standalone');
+  document.getElementById('hero').style.display = 'none';
+  if(STANDALONE === 'report'){
+    document.getElementById('panel-report').classList.add('active');
+  }else if(STANDALONE === 'query'){
+    document.getElementById('panel-reportview').classList.add('active');
+    queryOpen = true;
+  }else if(STANDALONE === 'salary'){
+    document.getElementById('panel-reportview').classList.add('active');
+    salaryOpen = true;
+  }else{
+    document.getElementById('panel-base').classList.add('active');
+    if(STANDALONE === 'price' || STANDALONE === 'worker') baseKind = STANDALONE;
+  }
+  const label = STANDALONE === 'report'
+    ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表'}[STANDALONE];
+  document.title = label + ' · 车间报工系统-益昆公司';
+  document.querySelector('.brand p').textContent = label;
+}
+
+/* ---------- 基础数据维护（一级菜单） ---------- */
+function baseHomeHtml(){
+  return `
+    <h2 class="panel-title">基础数据维护</h2>
+    <p class="panel-desc">单击下方任一基础表，将在新窗口中打开维护界面。</p>
+    <div class="nav-grid">
+      <button type="button" class="nav-card" onclick="openBaseWindow('price')">
+        <span class="nav-name">产品工序工价基础表</span>
+        <span class="nav-sub">序号 · 品名 · 工序 · 工价</span>
+        <span class="nav-meta">${priceRows.length} 条记录 ›</span>
+      </button>
+      <button type="button" class="nav-card" onclick="openBaseWindow('worker')">
+        <span class="nav-name">车间工人基础表</span>
+        <span class="nav-sub">序号 · 生产车间 · 工人 · 是否离职</span>
+        <span class="nav-meta">${workerRows.length} 条记录 ›</span>
+      </button>
+    </div>`;
+}
+
+function openBaseWindow(kind){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=' + kind, '_blank', 'width=1120,height=860');
+}
+
+function renderBasePanel(){
+  const view = document.getElementById('baseView');
+  if(!view) return;
+  document.getElementById('panel-price').classList.toggle('active', baseKind === 'price');
+  document.getElementById('panel-worker').classList.toggle('active', baseKind === 'worker');
+  view.style.display = baseKind ? 'none' : '';
+  if(!baseKind) view.innerHTML = baseHomeHtml();
+}
+
+function refreshBaseHome(){
+  if(baseKind === null && document.getElementById('baseView')) renderBasePanel();
+}
+
+/* ---------- 报表查看（一级菜单） ---------- */
+function reportViewHomeHtml(){
+  return `
+    <h2 class="panel-title">报表查看</h2>
+    <p class="panel-desc">单击下方报表，将在新窗口中打开。</p>
+    <div class="nav-grid">
+      <button type="button" class="nav-card" onclick="openQueryWindow()">
+        <span class="nav-name">车间产量汇总表</span>
+        <span class="nav-sub">按车间 · 工人 · 品名 · 报工日期汇总</span>
+        <span class="nav-meta">查看报表 ›</span>
+      </button>
+      <button type="button" class="nav-card" onclick="openSalaryWindow()">
+        <span class="nav-name">工资表</span>
+        <span class="nav-sub">按车间 · 工序 · 工人 · 日期范围统计</span>
+        <span class="nav-meta">查看报表 ›</span>
+      </button>
+    </div>`;
+}
+
+function openQueryWindow(){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=query', '_blank', 'width=1120,height=860');
+}
+
+function openSalaryWindow(){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=salary', '_blank', 'width=1120,height=860');
+}
+
+function renderReportViewPanel(){
+  const home = document.getElementById('viewHome');
+  if(!home) return;
+  document.getElementById('panel-query').classList.toggle('active', queryOpen);
+  document.getElementById('panel-salary').classList.toggle('active', salaryOpen);
+  const open = queryOpen || salaryOpen;
+  home.style.display = open ? 'none' : '';
+  if(!open) home.innerHTML = reportViewHomeHtml();
+  if(salaryOpen) renderSalary();
+}
+
+/* ---------- 产品工序工价基础表 ---------- */
+function renderPrice(){
+  const tbody = document.getElementById('priceBody');
+  tbody.innerHTML = priceRows.length ? priceRows.map((r, i) => `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td>${esc(r.name)}</td>
+        <td><span class="tag">${esc(r.proc)}</span></td>
+        <td class="num money">${fmtMoney(r.price)}</td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="editPrice(${i})">修改</button>
+          <button type="button" class="link-btn del" onclick="delPrice(${i})">删除</button>
+        </td>
+      </tr>`).join('')
+    : '<tr><td colspan="5"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
+
+  document.getElementById('f-no').value = editIndex !== null ? editIndex + 1 : priceRows.length + 1;
+  document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 序号自动编号`;
+  refreshQueryNames();
+  refreshBaseHome();
+  updateCount();
+}
+
+function formatPrice(el){
+  const v = el.value.trim();
+  if(v === '' || !isFinite(Number(v))) return;
+  el.value = (Math.round(Number(v) * 100) / 100).toFixed(2);
+}
+
+function setPriceMode(editing){
+  document.getElementById('formTitle').firstChild.textContent = editing ? '修改记录' : '新增记录';
+  document.getElementById('submitBtn').textContent = editing ? '保存修改' : '保存记录';
+  document.getElementById('cancelBtn').style.display = editing ? '' : 'none';
+}
+
+function editPrice(i){
+  editIndex = i;
+  const r = priceRows[i];
+  document.getElementById('f-name').value = r.name;
+  document.getElementById('f-proc').value = r.proc;
+  document.getElementById('f-price').value = Number(r.price).toFixed(2);
+  document.getElementById('f-no').value = i + 1;
+  setPriceMode(true);
+  document.getElementById('f-name').focus();
+}
+
+function cancelEdit(){
+  editIndex = null;
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-proc').value = '';
+  document.getElementById('f-price').value = '';
+  setPriceMode(false);
+  renderPrice();
+}
+
+function savePrice(ev){
+  ev.preventDefault();
+  const name = document.getElementById('f-name').value.trim();
+  const proc = document.getElementById('f-proc').value.trim();
+  const raw = document.getElementById('f-price').value.trim();
+  const price = Number(raw);
+
+  if(!name){ toast('请填写品名', 'warn'); return false; }
+  if(!proc){ toast('请填写工序', 'warn'); return false; }
+  if(raw === '' || !isFinite(price) || price < 0){ toast('请填写正确的工价', 'warn'); return false; }
+
+  const item = {id: editIndex !== null ? priceRows[editIndex].id : uid(), name, proc, price: Math.round(price * 100) / 100};
+  if(editIndex !== null) priceRows[editIndex] = item;
+  else priceRows.push(item);
+
+  saveStore(PRICE_KEY, priceRows);
+  cloudUpsert('price', item);
+  editIndex = null;
+  setPriceMode(false);
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-proc').value = '';
+  document.getElementById('f-price').value = '';
+  renderPrice();
+  document.getElementById('f-name').focus();
+  toast('记录已保存');
+  return false;
+}
+
+function delPrice(i){
+  const [item] = priceRows.splice(i, 1);
+  if(editIndex !== null){
+    if(editIndex === i) cancelEdit();
+    else if(editIndex > i) editIndex--;
+  }
+  saveStore(PRICE_KEY, priceRows);
+  renderPrice();
+  cloudDelete('price', item);
+  toast('已删除该条记录', null, {kind:'price', index:i, item});
+}
+
+/* ---------- 车间工人基础表 ---------- */
+function renderWorker(){
+  const tbody = document.getElementById('workerBody');
+  tbody.innerHTML = workerRows.length ? workerRows.map((r, i) => `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td><span class="tag">${esc(r.dept)}</span></td>
+        <td>${esc(r.name)}</td>
+        <td>${r.status === '离职' ? '<span class="tag off">离职</span>' : '<span class="tag">在职</span>'}</td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="editWorker(${i})">修改</button>
+          <button type="button" class="link-btn del" onclick="delWorker(${i})">删除</button>
+        </td>
+      </tr>`).join('')
+    : '<tr><td colspan="5"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
+
+  document.getElementById('w-no').value = workerEditIndex !== null ? workerEditIndex + 1 : workerRows.length + 1;
+  document.getElementById('workerHint').textContent = `共 ${workerRows.length} 条 · 序号自动编号`;
+  refreshBaseHome();
+  updateCount();
+}
+
+function setWorkerMode(editing){
+  document.getElementById('workerFormTitle').firstChild.textContent = editing ? '修改记录' : '新增记录';
+  document.getElementById('workerSubmitBtn').textContent = editing ? '保存修改' : '保存记录';
+  document.getElementById('workerCancelBtn').style.display = editing ? '' : 'none';
+}
+
+function editWorker(i){
+  workerEditIndex = i;
+  const r = workerRows[i];
+  document.getElementById('w-dept').value = r.dept;
+  document.getElementById('w-name').value = r.name;
+  document.getElementById('w-status').value = r.status === '离职' ? '离职' : '在职';
+  document.getElementById('w-no').value = i + 1;
+  setWorkerMode(true);
+  document.getElementById('w-name').focus();
+}
+
+function cancelWorkerEdit(){
+  workerEditIndex = null;
+  document.getElementById('w-name').value = '';
+  document.getElementById('w-status').value = '在职';
+  setWorkerMode(false);
+  renderWorker();
+}
+
+function saveWorker(ev){
+  ev.preventDefault();
+  const dept = document.getElementById('w-dept').value;
+  const name = document.getElementById('w-name').value.trim();
+  const status = document.getElementById('w-status').value;
+
+  if(!name){ toast('请填写工人姓名', 'warn'); return false; }
+
+  const dup = workerRows.some((r, i) => r.dept === dept && r.name === name && i !== workerEditIndex);
+  if(dup){ toast('该车间下已存在同名工人', 'warn'); return false; }
+
+  const item = {id: workerEditIndex !== null ? workerRows[workerEditIndex].id : uid(), dept, name, status};
+  if(workerEditIndex !== null) workerRows[workerEditIndex] = item;
+  else workerRows.push(item);
+
+  saveStore(WORKER_KEY, workerRows);
+  cloudUpsert('worker', item);
+  workerEditIndex = null;
+  setWorkerMode(false);
+  document.getElementById('w-name').value = '';
+  document.getElementById('w-status').value = '在职';
+  renderWorker();
+  document.getElementById('w-name').focus();
+  toast('记录已保存');
+  return false;
+}
+
+function delWorker(i){
+  const [item] = workerRows.splice(i, 1);
+  if(workerEditIndex !== null){
+    if(workerEditIndex === i) cancelWorkerEdit();
+    else if(workerEditIndex > i) workerEditIndex--;
+  }
+  saveStore(WORKER_KEY, workerRows);
+  renderWorker();
+  cloudDelete('worker', item);
+  toast('已删除该条记录', null, {kind:'worker', index:i, item});
+}
+
+/* ---------- 报工单 ---------- */
+function todayStr(){
+  const n = new Date(), p = v => String(v).padStart(2, '0');
+  return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`;
+}
+
+function monthStartStr(){
+  const n = new Date(), p = v => String(v).padStart(2, '0');
+  return `${n.getFullYear()}-${p(n.getMonth() + 1)}-01`;
+}
+
+function dayStrOffset(offset){
+  const n = new Date();
+  n.setDate(n.getDate() + offset);
+  const p = v => String(v).padStart(2, '0');
+  return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`;
+}
+
+function workerSummaryItems(dept, worker, dateStr){
+  const map = {};
+  reportRows.forEach(r => {
+    if(r.dept === dept && r.worker === worker && r.date === dateStr){
+      const key = r.name + '\u0001' + r.proc;
+      if(!map[key]) map[key] = {name: r.name, proc: r.proc, total: 0};
+      map[key].total += Number(r.total) || 0;
+    }
+  });
+  return Object.keys(map).map(k => map[k]);
+}
+
+function workerSummaryLine(dept, worker, dateStr, label){
+  const items = workerSummaryItems(dept, worker, dateStr);
+  if(!items.length) return `<span class="sum-line"><span class="sum-label">${label}</span><span class="sum-items none">暂无</span></span>`;
+  return `<span class="sum-line"><span class="sum-label">${label}</span><span class="sum-items">${items.map(it => `${esc(it.name)}/${esc(it.proc)} ${it.total}`).join(' · ')}</span></span>`;
+}
+
+function initReportForm(){
+  const d = document.getElementById('r-date');
+  if(d) d.value = todayStr();
+  refreshReportNames();
+}
+
+function refreshReportNames(){
+  const names = [...new Set(priceRows.map(p => p.name))];
+  const sel = document.getElementById('r-name');
+  sel.innerHTML = names.length
+    ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    : '<option value="">（请先维护工价表）</option>';
+  refreshReportProcs();
+}
+
+function refreshReportProcs(){
+  const name = document.getElementById('r-name').value;
+  const procs = [...new Set(priceRows.filter(p => p.name === name).map(p => p.proc))];
+  const sel = document.getElementById('r-proc');
+  sel.innerHTML = procs.length
+    ? procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')
+    : '<option value="">（无可用工序）</option>';
+  fillReportPrice();
+}
+
+function findRate(name, proc){
+  for(let i = priceRows.length - 1; i >= 0; i--){
+    const p = priceRows[i];
+    if(p.name === name && p.proc === proc) return Number(p.price);
+  }
+  return null;
+}
+
+function fillReportPrice(){
+  const name = document.getElementById('r-name').value;
+  const proc = document.getElementById('r-proc').value;
+  const rate = findRate(name, proc);
+  const el = document.getElementById('r-price');
+  el.dataset.rate = rate === null ? '' : String(rate);
+  el.value = rate === null ? '' : rate.toFixed(2);
+  calcReport();
+}
+
+function calcReport(){
+  const plates = Number(document.getElementById('r-plates').value || 0);
+  const per = Number(document.getElementById('r-per').value || 0);
+  const restRaw = document.getElementById('r-rest').value.trim();
+  const rest = restRaw === '' ? 0 : Number(restRaw);
+  const rate = Number(document.getElementById('r-price').dataset.rate || 0);
+  const total = plates * per + rest;
+  const valid = isFinite(total);
+  document.getElementById('r-total').value = valid ? total : '';
+  document.getElementById('r-amount').value = valid ? (Math.round(total * rate * 100) / 100).toFixed(2) : '0.00';
+}
+
+function onReportNameChange(){
+  refreshReportProcs();
+}
+
+function onReportProcChange(){
+  fillReportPrice();
+}
+
+/* ---------- 报工单三级导航 ---------- */
+function renderReportPanel(){
+  const view = document.getElementById('rpView');
+  if(!view) return;
+  if(!rpDept){
+    view.innerHTML = reportDeptHtml();
+  }else if(!rpWorker){
+    view.innerHTML = reportWorkerHtml(rpDept);
+  }else{
+    view.innerHTML = reportRecordHtml(rpDept, rpWorker);
+    initReportForm();
+    if(rpEditIndex !== null) fillReportForm(reportRows[rpEditIndex]);
+  }
+  updateCount();
+  if(document.getElementById('queryBody')) renderQuery();
+}
+
+/* ---------- 报工汇总报表 ---------- */
+function refreshQueryNames(){
+  const sel = document.getElementById('q-name');
+  if(!sel) return;
+  const cur = sel.value;
+  const names = [...new Set([...priceRows.map(p => p.name), ...reportRows.map(r => r.name)])];
+  sel.innerHTML = '<option value="">全部品名</option>'
+    + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(names.includes(cur)) sel.value = cur;
+}
+
+function refreshQueryWorkers(){
+  const dept = document.getElementById('q-dept').value;
+  const sel = document.getElementById('q-worker');
+  const names = [...new Set(workerRows.filter(w => !dept || w.dept === dept).map(w => w.name))];
+  sel.innerHTML = '<option value="">全部工人</option>'
+    + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  renderQuery();
+}
+
+function renderQuery(){
+  const deptSel = document.getElementById('q-dept');
+  const workerSel = document.getElementById('q-worker');
+  if(!deptSel || !workerSel) return;
+  const dept = deptSel.value;
+  const worker = workerSel.value;
+  const name = document.getElementById('q-name').value;
+  const from = document.getElementById('q-from').value;
+  const to = document.getElementById('q-to').value;
+
+  const map = {};
+  reportRows.forEach(r => {
+    if(dept && r.dept !== dept) return;
+    if(worker && r.worker !== worker) return;
+    if(name && r.name !== name) return;
+    if(from && r.date < from) return;
+    if(to && r.date > to) return;
+    const key = [r.dept, r.worker, r.date, r.name].join('\u0001');
+    if(!map[key]) map[key] = {dept: r.dept, worker: r.worker, date: r.date, name: r.name, total: 0, amount: 0};
+    map[key].total += Number(r.total) || 0;
+    map[key].amount += Number(r.amount) || 0;
+  });
+  const rows = Object.keys(map).map(k => map[k])
+    .sort((a, b) => b.date.localeCompare(a.date)
+      || a.dept.localeCompare(b.dept)
+      || a.worker.localeCompare(b.worker)
+      || a.name.localeCompare(b.name));
+
+  document.getElementById('queryBody').innerHTML = rows.length ? rows.map(r => `
+      <tr>
+        <td><span class="tag">${esc(r.dept)}</span></td>
+        <td>${esc(r.worker)}</td>
+        <td>${esc(r.date)}</td>
+        <td>${esc(r.name)}</td>
+        <td class="num">${r.total}</td>
+        <td class="num money">${fmtMoney(r.amount)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="6"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
+  document.getElementById('qHint').textContent = `共 ${rows.length} 行`;
+}
+
+/* ---------- 工资表 ---------- */
+function refreshSalaryFilters(){
+  const deptSel = document.getElementById('sal-dept');
+  const procSel = document.getElementById('sal-proc');
+  const workerSel = document.getElementById('sal-worker');
+  if(!deptSel || !procSel || !workerSel) return;
+  const dept = deptSel.value;
+
+  const curProc = procSel.value;
+  const procs = [...new Set([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)])];
+  procSel.innerHTML = '<option value="">全部工序</option>'
+    + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  if(procs.includes(curProc)) procSel.value = curProc;
+
+  const curWorker = workerSel.value;
+  const workers = [...new Set(workerRows.filter(w => !dept || w.dept === dept).map(w => w.name))];
+  workerSel.innerHTML = '<option value="">全部工人</option>'
+    + workers.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(workers.includes(curWorker)) workerSel.value = curWorker;
+
+  renderSalary();
+}
+
+function renderSalary(){
+  const deptSel = document.getElementById('sal-dept');
+  if(!deptSel) return;
+  const dept = deptSel.value;
+  const proc = document.getElementById('sal-proc').value;
+  const worker = document.getElementById('sal-worker').value;
+  const from = document.getElementById('s-from').value;
+  const to = document.getElementById('s-to').value;
+
+  const map = {};
+  reportRows.forEach(r => {
+    if(dept && r.dept !== dept) return;
+    if(proc && r.proc !== proc) return;
+    if(worker && r.worker !== worker) return;
+    if(from && r.date < from) return;
+    if(to && r.date > to) return;
+    const key = [r.dept, r.worker, r.proc, r.name].join('\u0001');
+    if(!map[key]) map[key] = {dept: r.dept, worker: r.worker, proc: r.proc, name: r.name,
+      plates: 0, perValues: new Set(), rest: 0, total: 0, priceValues: new Set(), amount: 0};
+    map[key].plates += Number(r.plates) || 0;
+    map[key].perValues.add(Number(r.per) || 0);
+    map[key].rest += Number(r.rest) || 0;
+    map[key].total += Number(r.total) || 0;
+    map[key].priceValues.add(Number(r.price) || 0);
+    map[key].amount += Number(r.amount) || 0;
+  });
+  const rows = Object.keys(map).map(k => {
+    const m = map[k];
+    return {
+      dept: m.dept, worker: m.worker, proc: m.proc, name: m.name,
+      plates: m.plates,
+      per: m.perValues.size === 1 ? [...m.perValues][0] : null,
+      rest: m.rest, total: m.total,
+      price: m.priceValues.size === 1 ? [...m.priceValues][0] : null,
+      amount: Math.round(m.amount * 100) / 100
+    };
+  }).sort((a, b) => a.worker.localeCompare(b.worker) || a.dept.localeCompare(b.dept)
+    || a.name.localeCompare(b.name) || a.proc.localeCompare(b.proc));
+
+  document.getElementById('salaryBody').innerHTML = rows.length ? rows.map(r => `
+      <tr>
+        <td>${esc(r.worker)}</td>
+        <td><span class="tag">${esc(r.dept)}</span></td>
+        <td><span class="tag">${esc(r.proc)}</span></td>
+        <td>${esc(r.name)}</td>
+        <td class="num">${r.plates}</td>
+        <td class="num">${r.per === null ? '—' : r.per}</td>
+        <td class="num">${r.rest}</td>
+        <td class="num">${r.total}</td>
+        <td class="num">${r.price === null ? '—' : r.price.toFixed(2)}</td>
+        <td class="num money">${fmtMoney(r.amount)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="10"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
+
+  const sum = rows.reduce((s, r) => s + r.amount, 0);
+  document.getElementById('sHint').textContent = `共 ${rows.length} 行 · 合计 ${fmtMoney(sum)}`;
+}
+
+function openReportWindow(dept, worker){
+  const base = location.href.split('#')[0].split('?')[0];
+  let url = base + '?table=report';
+  if(dept) url += '&dept=' + encodeURIComponent(dept);
+  if(worker) url += '&worker=' + encodeURIComponent(worker);
+  window.open(url, '_blank', 'width=1120,height=860');
+}
+
+function editReport(i){
+  rpEditIndex = i;
+  renderReportPanel();
+}
+
+function cancelReportEdit(){
+  rpEditIndex = null;
+  renderReportPanel();
+}
+
+function reportDeptHtml(){
+  return `
+    <h2 class="panel-title">报工单</h2>
+    <p class="panel-desc">选择生产车间，逐级进入工人报工单。</p>
+    <div class="nav-grid five">
+      ${DEPTS.map(d => {
+        const wn = workerRows.filter(w => w.dept === d).length;
+        const rn = reportRows.filter(r => r.dept === d).length;
+        return `
+        <button type="button" class="nav-card" data-dept="${esc(d)}" onclick="openReportWindow(this.dataset.dept)">
+          <span class="nav-name">${esc(d)}</span>
+          <span class="nav-sub">${wn} 名工人</span>
+          <span class="nav-meta">${rn} 条报工单 ›</span>
+        </button>`;
+      }).join('')}
+    </div>`;
+}
+
+function reportWorkerHtml(dept){
+  const list = workerRows.filter(w => w.dept === dept);
+  const yester = dayStrOffset(-1);
+  const today = todayStr();
+  return `
+    <h2 class="panel-title">${esc(dept)}</h2>
+    <p class="panel-desc">选择工人，查看或登记其报工单；每位工人下方按品名、工序汇总昨日与当日总数量。</p>
+    ${list.length ? `<div class="nav-list">${list.map(w => {
+      const n = reportRows.filter(r => r.dept === dept && r.worker === w.name).length;
+      return `
+      <button type="button" class="nav-row" data-dept="${esc(dept)}" data-worker="${esc(w.name)}" onclick="openReportWindow(this.dataset.dept, this.dataset.worker)">
+        <span class="nav-main">
+          <span class="nav-name">${esc(w.name)}</span>
+          <span class="nav-sub">${esc(dept)}</span>
+          <span class="nav-sum">${workerSummaryLine(dept, w.name, yester, '昨日')}${workerSummaryLine(dept, w.name, today, '当日')}</span>
+        </span>
+        <span class="nav-meta">${n} 条报工单 ›</span>
+      </button>`;
+    }).join('')}</div>` : '<div class="empty">该车间在「车间工人基础表」中暂无工人，请先维护。</div>'}`;
+}
+
+function reportRecordHtml(dept, worker){
+  const recs = reportRows.map((r, i) => ({r, i})).filter(x => x.r.dept === dept && x.r.worker === worker);
+  return `
+    <h2 class="panel-title">${esc(worker)} · 报工单</h2>
+    <p class="panel-desc">${esc(dept)} · 共 ${recs.length} 条报工单</p>
+
+    <div class="form-card">
+      <h3>${rpEditIndex === null ? '新增报工单' : '修改报工单'}<span>总数量与金额自动计算</span></h3>
+      <form id="reportForm" class="form-grid report" onsubmit="return saveReport(event)">
+        <div class="field">
+          <label>报工日期</label>
+          <input id="r-date" type="date">
+        </div>
+        <div class="field">
+          <label>品名</label>
+          <select id="r-name" onchange="onReportNameChange()"></select>
+        </div>
+        <div class="field">
+          <label>工序</label>
+          <select id="r-proc" onchange="onReportProcChange()"></select>
+        </div>
+        <div class="field">
+          <label>工价（元）</label>
+          <input id="r-price" readonly placeholder="按工价表带出">
+        </div>
+        <div class="field">
+          <label>板数</label>
+          <input id="r-plates" type="number" min="0" step="1" inputmode="numeric" placeholder="0" oninput="calcReport()">
+        </div>
+        <div class="field">
+          <label>每板</label>
+          <input id="r-per" type="number" min="0" step="1" inputmode="numeric" placeholder="0" oninput="calcReport()">
+        </div>
+        <div class="field">
+          <label>余数（可为负）</label>
+          <input id="r-rest" type="number" step="1" inputmode="numeric" placeholder="0" oninput="calcReport()">
+        </div>
+        <div class="field">
+          <label>总数量</label>
+          <input id="r-total" readonly placeholder="0">
+        </div>
+        <div class="field">
+          <label>金额（元）</label>
+          <input id="r-amount" readonly placeholder="0.00">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">总数量 = 板数 × 每板 + 余数；金额 = 总数量 × 工价</span>
+          ${rpEditIndex === null ? '' : '<button type="button" class="btn ghost" onclick="cancelReportEdit()">取消修改</button>'}
+          <button type="submit" class="btn primary">${rpEditIndex === null ? '保存报工单' : '保存修改'}</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>报工单记录</h3>
+      <span>共 ${recs.length} 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>报工日期</th>
+            <th>品名</th>
+            <th>工序</th>
+            <th class="num">板数</th>
+            <th class="num">每板</th>
+            <th class="num">余数</th>
+            <th class="num">总数量</th>
+            <th class="num">工价</th>
+            <th class="num">金额</th>
+            <th style="width:132px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${recs.length ? recs.map(({r, i}) => `
+            <tr>
+              <td>${esc(r.date)}</td>
+              <td>${esc(r.name)}</td>
+              <td><span class="tag">${esc(r.proc)}</span></td>
+              <td class="num">${r.plates}</td>
+              <td class="num">${r.per}</td>
+              <td class="num">${r.rest}</td>
+              <td class="num">${r.total}</td>
+              <td class="num">${Number(r.price).toFixed(2)}</td>
+              <td class="num money">${fmtMoney(r.amount)}</td>
+              <td class="num">
+                <button type="button" class="link-btn" onclick="editReport(${i})">修改</button>
+                <button type="button" class="link-btn del" onclick="delReport(${i})">删除</button>
+              </td>
+            </tr>`).join('') : '<tr><td colspan="10"><div class="empty">该工人暂无报工单，请在上方表单新增。</div></td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function fillReportForm(r){
+  if(!r) return;
+  document.getElementById('r-date').value = r.date;
+  const nameSel = document.getElementById('r-name');
+  if([...nameSel.options].some(o => o.value === r.name)) nameSel.value = r.name;
+  refreshReportProcs();
+  const procSel = document.getElementById('r-proc');
+  if([...procSel.options].some(o => o.value === r.proc)) procSel.value = r.proc;
+  document.getElementById('r-plates').value = r.plates;
+  document.getElementById('r-per').value = r.per;
+  document.getElementById('r-rest').value = r.rest;
+  const pel = document.getElementById('r-price');
+  pel.dataset.rate = String(r.price);
+  pel.value = Number(r.price).toFixed(2);
+  calcReport();
+}
+
+function saveReport(ev){
+  ev.preventDefault();
+  const date = document.getElementById('r-date').value;
+  const dept = rpDept;
+  const worker = rpWorker;
+  const name = document.getElementById('r-name').value;
+  const proc = document.getElementById('r-proc').value;
+  const platesRaw = document.getElementById('r-plates').value.trim();
+  const perRaw = document.getElementById('r-per').value.trim();
+  const restRaw = document.getElementById('r-rest').value.trim();
+  const plates = Number(platesRaw);
+  const per = Number(perRaw);
+  const rest = restRaw === '' ? 0 : Number(restRaw);
+  const rateRaw = document.getElementById('r-price').dataset.rate;
+  const rate = Number(rateRaw);
+
+  if(!date){ toast('请选择报工日期', 'warn'); return false; }
+  if(!dept || !worker){ toast('请先选择车间和工人', 'warn'); return false; }
+  if(!name || !proc){ toast('请选择品名和工序', 'warn'); return false; }
+  if(platesRaw === '' || !Number.isInteger(plates) || plates < 0){ toast('板数需录入整数', 'warn'); return false; }
+  if(perRaw === '' || !Number.isInteger(per) || per < 0){ toast('每板需录入整数', 'warn'); return false; }
+  if(!Number.isInteger(rest)){ toast('余数需录入整数（可为负数）', 'warn'); return false; }
+  if(rateRaw === '' || !isFinite(rate)){ toast('该品名工序未找到工价，请先维护工价表', 'warn'); return false; }
+
+  const total = plates * per + rest;
+  const amount = Math.round(total * rate * 100) / 100;
+  const rec = {id: rpEditIndex !== null ? reportRows[rpEditIndex].id : uid(), date, dept, worker, name, proc, plates, per, rest, total, price: rate, amount};
+
+  if(rpEditIndex !== null) reportRows[rpEditIndex] = rec;
+  else reportRows.push(rec);
+
+  saveStore(REPORT_KEY, reportRows);
+  cloudUpsert('report', rec);
+  rpEditIndex = null;
+  renderReportPanel();
+  toast('报工单已保存');
+  return false;
+}
+
+function delReport(i){
+  const [item] = reportRows.splice(i, 1);
+  if(rpEditIndex !== null){
+    if(rpEditIndex === i) rpEditIndex = null;
+    else if(rpEditIndex > i) rpEditIndex--;
+  }
+  saveStore(REPORT_KEY, reportRows);
+  renderReportPanel();
+  cloudDelete('report', item);
+  toast('已删除该报工单', null, {kind:'report', index:i, item});
+}
+
+/* ---------- 提示与撤销删除 ---------- */
+let toastTimer;
+let pendingUndo = null;
+
+function toast(msg, type, undo){
+  const el = document.getElementById('toast');
+  const act = document.getElementById('toastAct');
+  document.getElementById('toastMsg').textContent = msg;
+  pendingUndo = undo || null;
+  act.style.display = undo ? '' : 'none';
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.className = 'toast';
+    act.style.display = 'none';
+    pendingUndo = null;
+  }, undo ? 6000 : 2200);
+}
+
+function undoDelete(){
+  if(!pendingUndo) return;
+  const {kind, index, item} = pendingUndo;
+  pendingUndo = null;
+  if(kind === 'price'){
+    priceRows.splice(index, 0, item);
+    saveStore(PRICE_KEY, priceRows);
+    cloudUpsert('price', item);
+    renderPrice();
+  }else if(kind === 'worker'){
+    workerRows.splice(index, 0, item);
+    saveStore(WORKER_KEY, workerRows);
+    cloudUpsert('worker', item);
+    renderWorker();
+  }else{
+    reportRows.splice(index, 0, item);
+    saveStore(REPORT_KEY, reportRows);
+    cloudUpsert('report', item);
+    renderReportPanel();
+  }
+  toast('已恢复该条记录');
+}
+
+/* ---------- 初始化 ---------- */
+function reloadData(){
+  priceRows = loadStore(PRICE_KEY).map(r => ({id: r.id || uid(), name: r.name, proc: r.proc, price: Number(r.price) || 0}));
+  workerRows = loadStore(WORKER_KEY).map(r => ({id: r.id || uid(), dept: r.dept, name: r.name, status: r.status === '离职' ? '离职' : '在职'}));
+  reportRows = loadStore(REPORT_KEY).map(r => ({
+    id: r.id || uid(),
+    date: r.date, dept: r.dept, worker: r.worker, name: r.name, proc: r.proc,
+    plates: Number(r.plates) || 0, per: Number(r.per) || 0, rest: Number(r.rest) || 0,
+    total: Number(r.total) || 0, price: Number(r.price) || 0, amount: Number(r.amount) || 0
+  }));
+  saveStore(PRICE_KEY, priceRows);
+  saveStore(WORKER_KEY, workerRows);
+  saveStore(REPORT_KEY, reportRows);
+}
+
+document.getElementById('w-dept').innerHTML = DEPTS.map(d => `<option value="${d}">${d}</option>`).join('');
+
+if(STANDALONE === 'report'){
+  rpDept = QS.get('dept') || null;
+  rpWorker = QS.get('worker') || null;
+}
+
+reloadData();
+
+renderPrice();
+renderWorker();
+renderReportPanel();
+document.getElementById('q-dept').innerHTML = '<option value="">全部车间</option>'
+  + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+document.getElementById('q-from').value = monthStartStr();
+document.getElementById('q-to').value = todayStr();
+document.getElementById('s-from').value = monthStartStr();
+document.getElementById('s-to').value = todayStr();
+document.getElementById('sal-dept').innerHTML = '<option value="">全部车间</option>'
+  + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+refreshSalaryFilters();
+refreshQueryNames();
+refreshQueryWorkers();
+setPriceMode(false);
+setWorkerMode(false);
+setupMode();
+renderBasePanel();
+renderReportViewPanel();
+
+/* 已配置 Supabase 时：拉取云端数据，并把本地已有数据回传 */
+syncFromCloud();
+
+/* 其他窗口修改数据后同步刷新当前窗口 */
+window.addEventListener('storage', e => {
+  if(![PRICE_KEY, WORKER_KEY, REPORT_KEY].includes(e.key)) return;
+  reloadData();
+  renderPrice();
+  renderWorker();
+  renderReportPanel();
+  refreshQueryWorkers();
+  refreshSalaryFilters();
+});
+</script>
+
+</body></html>
