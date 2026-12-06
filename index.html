@@ -88,7 +88,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .form-card h3{margin:0 0 16px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .form-card h3 span{font-size:11.5px;font-weight:500;color:var(--muted)}
 .form-grid{display:grid;grid-template-columns:110px 1.4fr 1fr 1fr;gap:12px}
-.form-grid.two{grid-template-columns:110px 1.1fr 1.3fr 120px}
+.form-grid.two{grid-template-columns:110px 1fr 1fr 1fr 120px}
 .form-grid.report{grid-template-columns:repeat(4,minmax(0,1fr))}
 .form-grid.query{grid-template-columns:repeat(5,minmax(0,1fr))}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -245,6 +245,10 @@ td.num,th.num{text-align:right}
           <select id="w-dept"></select>
         </div>
         <div class="field">
+          <label>工序</label>
+          <input id="w-proc" placeholder="如 成型" autocomplete="off">
+        </div>
+        <div class="field">
           <label>工人</label>
           <input id="w-name" placeholder="如 张建国" autocomplete="off">
         </div>
@@ -273,6 +277,7 @@ td.num,th.num{text-align:right}
           <tr>
             <th style="width:80px">序号</th>
             <th>生产车间</th>
+            <th>工序</th>
             <th>工人</th>
             <th>是否离职</th>
             <th style="width:132px"></th>
@@ -485,7 +490,7 @@ async function syncFromCloud(){
       const { error } = await db.from('worker_base').upsert(workerRows);
       if(error) throw error;
     }else if(w.data.length){
-      workerRows = w.data.map(x => ({id: x.id, dept: x.dept, name: x.name, status: x.status === '离职' ? '离职' : '在职'}));
+      workerRows = w.data.map(x => ({id: x.id, dept: x.dept, proc: x.proc || '', name: x.name, status: x.status === '离职' ? '离职' : '在职'}));
       saveStore(WORKER_KEY, workerRows);
     }
 
@@ -571,7 +576,7 @@ function baseHomeHtml(){
       </button>
       <button type="button" class="nav-card" onclick="openBaseWindow('worker')">
         <span class="nav-name">车间工人基础表</span>
-        <span class="nav-sub">序号 · 生产车间 · 工人 · 是否离职</span>
+        <span class="nav-sub">序号 · 生产车间 · 工序 · 工人 · 是否离职</span>
         <span class="nav-meta">${workerRows.length} 条记录 ›</span>
       </button>
     </div>`;
@@ -740,6 +745,7 @@ function renderWorker(){
       <tr>
         <td class="num">${i + 1}</td>
         <td><span class="tag">${esc(r.dept)}</span></td>
+        <td>${esc(r.proc || '')}</td>
         <td>${esc(r.name)}</td>
         <td>${r.status === '离职' ? '<span class="tag off">离职</span>' : '<span class="tag">在职</span>'}</td>
         <td class="num">
@@ -747,7 +753,7 @@ function renderWorker(){
           <button type="button" class="link-btn del" onclick="delWorker(${i})">删除</button>
         </td>
       </tr>`).join('')
-    : '<tr><td colspan="5"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
+    : '<tr><td colspan="6"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
   document.getElementById('w-no').value = workerEditIndex !== null ? workerEditIndex + 1 : workerRows.length + 1;
   document.getElementById('workerHint').textContent = `共 ${workerRows.length} 条 · 序号自动编号`;
@@ -765,6 +771,7 @@ function editWorker(i){
   workerEditIndex = i;
   const r = workerRows[i];
   document.getElementById('w-dept').value = r.dept;
+  document.getElementById('w-proc').value = r.proc || '';
   document.getElementById('w-name').value = r.name;
   document.getElementById('w-status').value = r.status === '离职' ? '离职' : '在职';
   document.getElementById('w-no').value = i + 1;
@@ -774,6 +781,7 @@ function editWorker(i){
 
 function cancelWorkerEdit(){
   workerEditIndex = null;
+  document.getElementById('w-proc').value = '';
   document.getElementById('w-name').value = '';
   document.getElementById('w-status').value = '在职';
   setWorkerMode(false);
@@ -783,6 +791,7 @@ function cancelWorkerEdit(){
 function saveWorker(ev){
   ev.preventDefault();
   const dept = document.getElementById('w-dept').value;
+  const proc = document.getElementById('w-proc').value.trim();
   const name = document.getElementById('w-name').value.trim();
   const status = document.getElementById('w-status').value;
 
@@ -791,7 +800,7 @@ function saveWorker(ev){
   const dup = workerRows.some((r, i) => r.dept === dept && r.name === name && i !== workerEditIndex);
   if(dup){ toast('该车间下已存在同名工人', 'warn'); return false; }
 
-  const item = {id: workerEditIndex !== null ? workerRows[workerEditIndex].id : uid(), dept, name, status};
+  const item = {id: workerEditIndex !== null ? workerRows[workerEditIndex].id : uid(), dept, proc, name, status};
   if(workerEditIndex !== null) workerRows[workerEditIndex] = item;
   else workerRows.push(item);
 
@@ -799,6 +808,7 @@ function saveWorker(ev){
   cloudUpsert('worker', item);
   workerEditIndex = null;
   setWorkerMode(false);
+  document.getElementById('w-proc').value = '';
   document.getElementById('w-name').value = '';
   document.getElementById('w-status').value = '在职';
   renderWorker();
@@ -1342,7 +1352,7 @@ function undoDelete(){
 /* ---------- 初始化 ---------- */
 function reloadData(){
   priceRows = loadStore(PRICE_KEY).map(r => ({id: r.id || uid(), name: r.name, proc: r.proc, price: Number(r.price) || 0}));
-  workerRows = loadStore(WORKER_KEY).map(r => ({id: r.id || uid(), dept: r.dept, name: r.name, status: r.status === '离职' ? '离职' : '在职'}));
+  workerRows = loadStore(WORKER_KEY).map(r => ({id: r.id || uid(), dept: r.dept, proc: r.proc || '', name: r.name, status: r.status === '离职' ? '离职' : '在职'}));
   reportRows = loadStore(REPORT_KEY).map(r => ({
     id: r.id || uid(),
     date: r.date, dept: r.dept, worker: r.worker, name: r.name, proc: r.proc,

@@ -13,9 +13,13 @@ create table if not exists price_base (
 create table if not exists worker_base (
   id text primary key,
   dept text not null,
+  proc text default '',
   name text not null,
   status text not null default '在职'
 );
+
+-- 已有 worker_base 表时，补充工序字段（可重复执行）
+alter table worker_base add column if not exists proc text default '';
 
 -- 3. 报工单
 create table if not exists report (
