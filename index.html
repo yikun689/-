@@ -883,18 +883,25 @@ function initReportForm(){
   refreshReportNames();
 }
 
+function workerProcFor(dept, worker){
+  const w = workerRows.find(x => x.dept === dept && x.name === worker);
+  return w && w.proc ? w.proc : '';
+}
+
 function refreshReportNames(){
-  const names = [...new Set(priceRows.map(p => p.name))];
+  const fixedProc = workerProcFor(rpDept, rpWorker);
+  const names = [...new Set(priceRows.filter(p => !fixedProc || p.proc === fixedProc).map(p => p.name))];
   const sel = document.getElementById('r-name');
   sel.innerHTML = names.length
     ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
-    : '<option value="">（请先维护工价表）</option>';
+    : `<option value="">（${fixedProc ? '该工序暂无可用品名' : '请先维护工价表'}）</option>`;
   refreshReportProcs();
 }
 
 function refreshReportProcs(){
   const name = document.getElementById('r-name').value;
-  const procs = [...new Set(priceRows.filter(p => p.name === name).map(p => p.proc))];
+  const fixedProc = workerProcFor(rpDept, rpWorker);
+  const procs = [...new Set(priceRows.filter(p => p.name === name && (!fixedProc || p.proc === fixedProc)).map(p => p.proc))];
   const sel = document.getElementById('r-proc');
   sel.innerHTML = procs.length
     ? procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')
@@ -1256,10 +1263,20 @@ function fillReportForm(r){
   if(!r) return;
   document.getElementById('r-date').value = r.date;
   const nameSel = document.getElementById('r-name');
-  if([...nameSel.options].some(o => o.value === r.name)) nameSel.value = r.name;
+  if(![...nameSel.options].some(o => o.value === r.name)){
+    const o = document.createElement('option');
+    o.value = r.name; o.textContent = r.name;
+    nameSel.appendChild(o);
+  }
+  nameSel.value = r.name;
   refreshReportProcs();
   const procSel = document.getElementById('r-proc');
-  if([...procSel.options].some(o => o.value === r.proc)) procSel.value = r.proc;
+  if(![...procSel.options].some(o => o.value === r.proc)){
+    const o = document.createElement('option');
+    o.value = r.proc; o.textContent = r.proc;
+    procSel.appendChild(o);
+  }
+  procSel.value = r.proc;
   document.getElementById('r-plates').value = r.plates;
   document.getElementById('r-per').value = r.per;
   document.getElementById('r-rest').value = r.rest;
