@@ -701,6 +701,9 @@ function savePrice(ev){
   if(!proc){ toast('请填写工序', 'warn'); return false; }
   if(raw === '' || !isFinite(price) || price < 0){ toast('请填写正确的工价', 'warn'); return false; }
 
+  const dup = priceRows.some((r, i) => r.name === name && r.proc === proc && i !== editIndex);
+  if(dup){ toast('该品名和工序已存在，不能重复添加', 'warn'); return false; }
+
   const item = {id: editIndex !== null ? priceRows[editIndex].id : uid(), name, proc, price: Math.round(price * 100) / 100};
   if(editIndex !== null) priceRows[editIndex] = item;
   else priceRows.push(item);
