@@ -915,10 +915,7 @@ function refreshReportProcs(){
   const name = document.getElementById('r-name').value;
   const fixedProc = workerProcFor(rpDept, rpWorker);
   const procs = [...new Set(priceRows.filter(p => p.name === name && (!fixedProc || p.proc === fixedProc)).map(p => p.proc))];
-  const sel = document.getElementById('r-proc');
-  sel.innerHTML = procs.length
-    ? procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')
-    : '<option value="">（无可用工序）</option>';
+  document.getElementById('r-proc').value = fixedProc || procs[0] || '';
   fillReportPrice();
 }
 
@@ -1196,7 +1193,7 @@ function reportRecordHtml(dept, worker){
         </div>
         <div class="field">
           <label>工序</label>
-          <select id="r-proc" onchange="onReportProcChange()"></select>
+          <input id="r-proc" readonly placeholder="按工人工序带出">
         </div>
         <div class="field">
           <label>工价（元）</label>
@@ -1283,13 +1280,7 @@ function fillReportForm(r){
   }
   nameSel.value = r.name;
   refreshReportProcs();
-  const procSel = document.getElementById('r-proc');
-  if(![...procSel.options].some(o => o.value === r.proc)){
-    const o = document.createElement('option');
-    o.value = r.proc; o.textContent = r.proc;
-    procSel.appendChild(o);
-  }
-  procSel.value = r.proc;
+  document.getElementById('r-proc').value = r.proc;
   document.getElementById('r-plates').value = r.plates;
   document.getElementById('r-per').value = r.per;
   document.getElementById('r-rest').value = r.rest;
