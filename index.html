@@ -246,7 +246,7 @@ td.num,th.num{text-align:right}
         </div>
         <div class="field">
           <label>工序</label>
-          <input id="w-proc" placeholder="如 成型" autocomplete="off">
+          <select id="w-proc"></select>
         </div>
         <div class="field">
           <label>工人</label>
@@ -659,6 +659,7 @@ function renderPrice(){
   document.getElementById('f-no').value = editIndex !== null ? editIndex + 1 : priceRows.length + 1;
   document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 序号自动编号`;
   refreshQueryNames();
+  refreshWorkerProcOptions();
   refreshBaseHome();
   updateCount();
 }
@@ -739,6 +740,16 @@ function delPrice(i){
 }
 
 /* ---------- 车间工人基础表 ---------- */
+function refreshWorkerProcOptions(keep){
+  const sel = document.getElementById('w-proc');
+  if(!sel) return;
+  const cur = keep !== undefined ? keep : sel.value;
+  const procs = [...new Set([...priceRows.map(p => p.proc).filter(Boolean), ...(cur ? [cur] : [])])];
+  sel.innerHTML = '<option value="">（未设置）</option>'
+    + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  sel.value = procs.includes(cur) ? cur : '';
+}
+
 function renderWorker(){
   const tbody = document.getElementById('workerBody');
   tbody.innerHTML = workerRows.length ? workerRows.map((r, i) => `
@@ -771,6 +782,7 @@ function editWorker(i){
   workerEditIndex = i;
   const r = workerRows[i];
   document.getElementById('w-dept').value = r.dept;
+  refreshWorkerProcOptions(r.proc || '');
   document.getElementById('w-proc').value = r.proc || '';
   document.getElementById('w-name').value = r.name;
   document.getElementById('w-status').value = r.status === '离职' ? '离职' : '在职';
