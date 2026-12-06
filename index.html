@@ -881,6 +881,19 @@ function initReportForm(){
   const d = document.getElementById('r-date');
   if(d) d.value = todayStr();
   refreshReportNames();
+  preselectLastReportName();
+}
+
+function preselectLastReportName(){
+  const list = reportRows.filter(r => r.dept === rpDept && r.worker === rpWorker);
+  if(!list.length) return;
+  let last = list[0];
+  list.forEach(r => { if((r.date || '') >= (last.date || '')) last = r; });
+  const sel = document.getElementById('r-name');
+  if(sel && [...sel.options].some(o => o.value === last.name)){
+    sel.value = last.name;
+    refreshReportProcs();
+  }
 }
 
 function workerProcFor(dept, worker){
