@@ -1136,19 +1136,20 @@ function reportDeptHtml(){
 }
 
 function reportWorkerHtml(dept){
-  const list = workerRows.filter(w => w.dept === dept);
+  const list = workerRows.filter(w => w.dept === dept)
+    .sort((a, b) => (a.proc || '').localeCompare(b.proc || '') || a.name.localeCompare(b.name));
   const yester = dayStrOffset(-1);
   const today = todayStr();
   return `
     <h2 class="panel-title">${esc(dept)}</h2>
-    <p class="panel-desc">选择工人，查看或登记其报工单；每位工人下方按品名、工序汇总昨日与当日总数量。</p>
+    <p class="panel-desc">按生产车间、工人、工序列出，选择工人查看或登记其报工单。</p>
     ${list.length ? `<div class="nav-list">${list.map(w => {
       const n = reportRows.filter(r => r.dept === dept && r.worker === w.name).length;
       return `
       <button type="button" class="nav-row" data-dept="${esc(dept)}" data-worker="${esc(w.name)}" onclick="openReportWindow(this.dataset.dept, this.dataset.worker)">
         <span class="nav-main">
           <span class="nav-name">${esc(w.name)}</span>
-          <span class="nav-sub">${esc(dept)}</span>
+          <span class="nav-sub">${esc(dept)} · 工序：${esc(w.proc || '未设置')}</span>
           <span class="nav-sum">${workerSummaryLine(dept, w.name, yester, '昨日')}${workerSummaryLine(dept, w.name, today, '当日')}</span>
         </span>
         <span class="nav-meta">${n} 条报工单 ›</span>
