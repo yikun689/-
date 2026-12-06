@@ -413,7 +413,7 @@ const WORKER_KEY = 'ceramic_worker_base_v1';
 const REPORT_KEY = 'ceramic_report_v1';
 
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
-const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co/rest/v1/';        // 例：https://xxxx.supabase.co
+const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
 const SUPABASE_ANON_KEY = 'sb_publishable_VapPdD7DRMoAhGboUB2qwA_XQPkKWnq';   // Settings → API → anon public
 const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report'};
 const db = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
