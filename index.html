@@ -539,6 +539,12 @@ async function syncFromCloud(){
 const QS = new URLSearchParams(location.search);
 const STANDALONE = QS.get('table');
 
+/* 一次性清空本机报工单缓存：访问 ?clearlocal=report 后自动回到无参数地址 */
+if(QS.get('clearlocal') === 'report'){
+  localStorage.removeItem(REPORT_KEY);
+  location.replace(location.pathname);
+}
+
 function updateCount(){
   const chip = document.getElementById('countChip');
   if(STANDALONE === 'price') chip.textContent = `共 ${priceRows.length} 条`;
