@@ -828,6 +828,9 @@ function savePrice(ev){
 }
 
 function delPrice(i){
+  const target = priceRows[i];
+  if(!target) return;
+  if(!window.confirm(`确定删除「${target.name} · ${target.proc}」这条工价记录吗？`)) return;
   const [item] = priceRows.splice(i, 1);
   if(editIndex !== null){
     if(editIndex === i) cancelEdit();
@@ -944,6 +947,9 @@ function saveWorker(ev){
 }
 
 function delWorker(i){
+  const target = workerRows[i];
+  if(!target) return;
+  if(!window.confirm(`确定删除工人「${target.name}」的记录吗？`)) return;
   const [item] = workerRows.splice(i, 1);
   if(workerEditIndex !== null){
     if(workerEditIndex === i) cancelWorkerEdit();
@@ -1028,6 +1034,9 @@ function saveDept(ev){
 }
 
 function delDept(i){
+  const target = deptRows[i];
+  if(!target) return;
+  if(!window.confirm(`确定删除生产车间「${target.name}」吗？`)) return;
   const [item] = deptRows.splice(i, 1);
   if(deptEditIndex !== null){
     if(deptEditIndex === i) cancelDeptEdit();
@@ -1596,6 +1605,9 @@ function saveReport(ev){
 }
 
 function delReport(i){
+  const target = reportRows[i];
+  if(!target) return;
+  if(!window.confirm(`确定删除 ${target.date}「${target.name}」这笔报工单吗？`)) return;
   const [item] = reportRows.splice(i, 1);
   if(rpEditIndex !== null){
     if(rpEditIndex === i) rpEditIndex = null;
