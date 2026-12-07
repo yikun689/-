@@ -92,6 +92,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .form-card h3 span{font-size:11.5px;font-weight:500;color:var(--muted)}
 .form-grid{display:grid;grid-template-columns:110px 1.4fr 1fr 1fr;gap:12px}
 .form-grid.two{grid-template-columns:110px 1fr 1fr 1fr 120px}
+.form-grid.dept{grid-template-columns:110px minmax(0,1fr)}
 .form-grid.report{grid-template-columns:repeat(4,minmax(0,1fr))}
 .form-grid.query{grid-template-columns:repeat(5,minmax(0,1fr))}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -290,6 +291,48 @@ td.num,th.num{text-align:right}
       </table>
     </div>
   </section>
+
+  <!-- 生产车间基础表 -->
+  <section class="panel" id="panel-dept">
+    <h2 class="panel-title">生产车间基础表</h2>
+    <p class="panel-desc">登记公司现有的生产车间，报工单将按此列表展示车间。</p>
+
+    <div class="form-card">
+      <h3 id="deptFormTitle">新增记录<span>同一生产车间不可重复</span></h3>
+      <form id="deptForm" class="form-grid dept" onsubmit="return saveDept(event)">
+        <div class="field">
+          <label>序号</label>
+          <input id="d-no" readonly aria-label="序号（自动生成）">
+        </div>
+        <div class="field">
+          <label>生产车间</label>
+          <input id="d-name" placeholder="如 成型车间" autocomplete="off">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">保存后报工单一、二级界面同步显示该车间</span>
+          <button type="button" class="btn ghost" id="deptCancelBtn" style="display:none" onclick="cancelDeptEdit()">取消修改</button>
+          <button type="submit" class="btn primary" id="deptSubmitBtn">保存记录</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>生产车间基础表</h3>
+      <span id="deptHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:80px">序号</th>
+            <th>生产车间</th>
+            <th style="width:132px"></th>
+          </tr>
+        </thead>
+        <tbody id="deptBody"></tbody>
+      </table>
+    </div>
+  </section>
   </section>
 
   <!-- 报工单 -->
@@ -419,7 +462,7 @@ const BASE_DEPTS = ['成型车间','擦水车间','上釉车间','贴花车间',
 let DEPTS = BASE_DEPTS.slice();
 
 function rebuildDepts(){
-  DEPTS = [...new Set([...BASE_DEPTS, ...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)])];
+  DEPTS = [...new Set([...deptRows.map(d => d.name).filter(Boolean), ...BASE_DEPTS, ...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)])];
   ['q-dept','sal-dept'].forEach(id => {
     const el = document.getElementById(id);
     if(!el) return;
@@ -431,11 +474,12 @@ function rebuildDepts(){
 const PRICE_KEY = 'ceramic_price_base_v1';
 const WORKER_KEY = 'ceramic_worker_base_v1';
 const REPORT_KEY = 'ceramic_report_v1';
+const DEPT_KEY = 'ceramic_dept_base_v1';
 
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
 const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
 const SUPABASE_ANON_KEY = 'sb_publishable_VapPdD7DRMoAhGboUB2qwA_XQPkKWnq';   // Settings → API → anon public
-const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report'};
+const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base'};
 const db = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -447,8 +491,10 @@ const uid = () => (crypto.randomUUID
 let priceRows = [];
 let workerRows = [];
 let reportRows = [];
+let deptRows = [];
 let editIndex = null;
 let workerEditIndex = null;
+let deptEditIndex = null;
 let rpDept = null;
 let rpWorker = null;
 let rpEditIndex = null;
@@ -485,10 +531,11 @@ async function cloudDelete(kind, row){
 async function syncFromCloud(){
   if(!db) return;
   try{
-    const [p, w, r] = await Promise.all([
+    const [p, w, r, d] = await Promise.all([
       db.from('price_base').select('*').order('id'),
       db.from('worker_base').select('*').order('id'),
-      db.from('report').select('*').order('date', {ascending: false})
+      db.from('report').select('*').order('date', {ascending: false}),
+      db.from('dept_base').select('*').order('id')
     ]);
     const err = p.error || w.error || r.error;
     if(err) throw err;
@@ -520,9 +567,20 @@ async function syncFromCloud(){
     }
     saveStore(REPORT_KEY, reportRows);
 
+    /* 生产车间表：云端表未创建时忽略，不影响其他数据同步 */
+    if(!d.error){
+      if(!d.data.length && deptRows.length){
+        await db.from('dept_base').upsert(deptRows);
+      }else if(d.data.length){
+        deptRows = d.data.map(x => ({id: x.id, name: x.name}));
+        saveStore(DEPT_KEY, deptRows);
+      }
+    }
+
     rebuildDepts();
     renderPrice();
     renderWorker();
+    renderDept();
     renderReportPanel();
     refreshSalaryFilters();
     refreshQueryWorkers();
@@ -548,6 +606,7 @@ function updateCount(){
   const chip = document.getElementById('countChip');
   if(STANDALONE === 'price') chip.textContent = `共 ${priceRows.length} 条`;
   else if(STANDALONE === 'worker') chip.textContent = `共 ${workerRows.length} 条`;
+  else if(STANDALONE === 'dept') chip.textContent = `共 ${deptRows.length} 条`;
   else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
@@ -556,7 +615,7 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -575,11 +634,11 @@ function setupMode(){
     salaryOpen = true;
   }else{
     document.getElementById('panel-base').classList.add('active');
-    if(STANDALONE === 'price' || STANDALONE === 'worker') baseKind = STANDALONE;
+    if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept') baseKind = STANDALONE;
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -590,6 +649,11 @@ function baseHomeHtml(){
     <h2 class="panel-title">基础数据维护</h2>
     <p class="panel-desc">单击下方任一基础表，将在新窗口中打开维护界面。</p>
     <div class="nav-grid">
+      <button type="button" class="nav-card" onclick="openBaseWindow('dept')">
+        <span class="nav-name">生产车间基础表</span>
+        <span class="nav-sub">序号 · 生产车间</span>
+        <span class="nav-meta">${deptRows.length} 条记录 ›</span>
+      </button>
       <button type="button" class="nav-card" onclick="openBaseWindow('price')">
         <span class="nav-name">产品工序工价基础表</span>
         <span class="nav-sub">序号 · 品名 · 工序 · 工价</span>
@@ -613,6 +677,7 @@ function renderBasePanel(){
   if(!view) return;
   document.getElementById('panel-price').classList.toggle('active', baseKind === 'price');
   document.getElementById('panel-worker').classList.toggle('active', baseKind === 'worker');
+  document.getElementById('panel-dept').classList.toggle('active', baseKind === 'dept');
   view.style.display = baseKind ? 'none' : '';
   if(!baseKind) view.innerHTML = baseHomeHtml();
 }
@@ -865,6 +930,89 @@ function delWorker(i){
   renderReportPanel();
   cloudDelete('worker', item);
   toast('已删除该条记录', null, {kind:'worker', index:i, item});
+}
+
+/* ---------- 生产车间基础表 ---------- */
+function renderDept(){
+  const tbody = document.getElementById('deptBody');
+  if(!tbody) return;
+  tbody.innerHTML = deptRows.length ? deptRows.map((r, i) => `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td><span class="tag">${esc(r.name)}</span></td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="editDept(${i})">修改</button>
+          <button type="button" class="link-btn del" onclick="delDept(${i})">删除</button>
+        </td>
+      </tr>`).join('')
+    : '<tr><td colspan="3"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
+
+  document.getElementById('d-no').value = deptEditIndex !== null ? deptEditIndex + 1 : deptRows.length + 1;
+  document.getElementById('deptHint').textContent = `共 ${deptRows.length} 条 · 序号自动编号`;
+  refreshBaseHome();
+  updateCount();
+}
+
+function setDeptMode(editing){
+  document.getElementById('deptFormTitle').firstChild.textContent = editing ? '修改记录' : '新增记录';
+  document.getElementById('deptSubmitBtn').textContent = editing ? '保存修改' : '保存记录';
+  document.getElementById('deptCancelBtn').style.display = editing ? '' : 'none';
+}
+
+function editDept(i){
+  deptEditIndex = i;
+  const r = deptRows[i];
+  document.getElementById('d-name').value = r.name;
+  document.getElementById('d-no').value = i + 1;
+  setDeptMode(true);
+  document.getElementById('d-name').focus();
+}
+
+function cancelDeptEdit(){
+  deptEditIndex = null;
+  document.getElementById('d-name').value = '';
+  setDeptMode(false);
+  renderDept();
+}
+
+function saveDept(ev){
+  ev.preventDefault();
+  const name = document.getElementById('d-name').value.trim();
+
+  if(!name){ toast('请填写生产车间', 'warn'); return false; }
+
+  const dup = deptRows.some((r, i) => r.name === name && i !== deptEditIndex);
+  if(dup){ toast('该生产车间已存在，不能重复添加', 'warn'); return false; }
+
+  const item = {id: deptEditIndex !== null ? deptRows[deptEditIndex].id : uid(), name};
+  if(deptEditIndex !== null) deptRows[deptEditIndex] = item;
+  else deptRows.push(item);
+
+  saveStore(DEPT_KEY, deptRows);
+  cloudUpsert('dept', item);
+  deptEditIndex = null;
+  setDeptMode(false);
+  document.getElementById('d-name').value = '';
+  renderDept();
+  rebuildDepts();
+  renderReportPanel();
+  document.getElementById('d-name').focus();
+  toast('记录已保存');
+  return false;
+}
+
+function delDept(i){
+  const [item] = deptRows.splice(i, 1);
+  if(deptEditIndex !== null){
+    if(deptEditIndex === i) cancelDeptEdit();
+    else if(deptEditIndex > i) deptEditIndex--;
+  }
+  saveStore(DEPT_KEY, deptRows);
+  renderDept();
+  rebuildDepts();
+  renderReportPanel();
+  cloudDelete('dept', item);
+  toast('已删除该条记录', null, {kind:'dept', index:i, item});
 }
 
 /* ---------- 报工单 ---------- */
@@ -1412,6 +1560,13 @@ function undoDelete(){
     renderWorker();
     rebuildDepts();
     renderReportPanel();
+  }else if(kind === 'dept'){
+    deptRows.splice(index, 0, item);
+    saveStore(DEPT_KEY, deptRows);
+    cloudUpsert('dept', item);
+    renderDept();
+    rebuildDepts();
+    renderReportPanel();
   }else{
     reportRows.splice(index, 0, item);
     saveStore(REPORT_KEY, reportRows);
@@ -1431,9 +1586,11 @@ function reloadData(){
     plates: Number(r.plates) || 0, per: Number(r.per) || 0, rest: Number(r.rest) || 0,
     total: Number(r.total) || 0, price: Number(r.price) || 0, amount: Number(r.amount) || 0
   }));
+  deptRows = loadStore(DEPT_KEY).map(r => ({id: r.id || uid(), name: r.name}));
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
+  saveStore(DEPT_KEY, deptRows);
   rebuildDepts();
 }
 
@@ -1446,6 +1603,7 @@ reloadData();
 
 renderPrice();
 renderWorker();
+renderDept();
 renderReportPanel();
 document.getElementById('q-from').value = monthStartStr();
 document.getElementById('q-to').value = todayStr();
@@ -1479,10 +1637,11 @@ if(db){
 
 /* 其他窗口修改数据后同步刷新当前窗口 */
 window.addEventListener('storage', e => {
-  if(![PRICE_KEY, WORKER_KEY, REPORT_KEY].includes(e.key)) return;
+  if(![PRICE_KEY, WORKER_KEY, REPORT_KEY, DEPT_KEY].includes(e.key)) return;
   reloadData();
   renderPrice();
   renderWorker();
+  renderDept();
   renderReportPanel();
   refreshQueryWorkers();
   refreshSalaryFilters();
