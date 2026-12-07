@@ -59,6 +59,9 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .crumb.current:hover{background:none}
 .crumb-sep{color:#c3b5a5;font-size:12px}
 .nav-list{display:flex;flex-direction:column;gap:10px}
+.proc-group{margin-bottom:20px}
+.proc-group-title{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;color:var(--clay);margin:0 2px 8px}
+.proc-group-title span{font-weight:400;color:var(--muted)}
 .nav-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;font:inherit;
   color:inherit;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;transition:.15s}
 .nav-row:hover{border-color:#dcc3b3;background:#fffaf3;transform:translateX(2px)}
@@ -1172,23 +1175,33 @@ function reportDeptHtml(){
 function reportWorkerHtml(dept){
   const list = workerRows.filter(w => w.dept === dept)
     .sort((a, b) => (a.proc || '').localeCompare(b.proc || '') || a.name.localeCompare(b.name));
+  const groups = new Map();
+  list.forEach(w => {
+    const key = w.proc || '未设置工序';
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(w);
+  });
   const yester = dayStrOffset(-1);
   const today = todayStr();
   return `
     <h2 class="panel-title">${esc(dept)}</h2>
-    <p class="panel-desc">按生产车间、工人、工序列出，选择工人查看或登记其报工单。</p>
-    ${list.length ? `<div class="nav-list">${list.map(w => {
-      const n = reportRows.filter(r => r.dept === dept && r.worker === w.name).length;
-      return `
-      <button type="button" class="nav-row" data-dept="${esc(dept)}" data-worker="${esc(w.name)}" onclick="openReportWindow(this.dataset.dept, this.dataset.worker)">
-        <span class="nav-main">
-          <span class="nav-name">${esc(w.name)}</span>
-          <span class="nav-sub">${esc(dept)} · 工序：${esc(w.proc || '未设置')}</span>
-          <span class="nav-sum">${workerSummaryLine(dept, w.name, yester, '昨日')}${workerSummaryLine(dept, w.name, today, '当日')}</span>
-        </span>
-        <span class="nav-meta">${n} 条报工单 ›</span>
-      </button>`;
-    }).join('')}</div>` : '<div class="empty">该车间在「车间工人基础表」中暂无工人，请先维护。</div>'}`;
+    <p class="panel-desc">按车间工人基础表中的工序分组显示，选择工人查看或登记其报工单。</p>
+    ${list.length ? [...groups.entries()].map(([proc, ws]) => `
+      <div class="proc-group">
+        <div class="proc-group-title">工序：${esc(proc)}<span>${ws.length} 人</span></div>
+        <div class="nav-list">${ws.map(w => {
+          const n = reportRows.filter(r => r.dept === dept && r.worker === w.name).length;
+          return `
+          <button type="button" class="nav-row" data-dept="${esc(dept)}" data-worker="${esc(w.name)}" onclick="openReportWindow(this.dataset.dept, this.dataset.worker)">
+            <span class="nav-main">
+              <span class="nav-name">${esc(w.name)}</span>
+              <span class="nav-sub">${esc(dept)}</span>
+              <span class="nav-sum">${workerSummaryLine(dept, w.name, yester, '昨日')}${workerSummaryLine(dept, w.name, today, '当日')}</span>
+            </span>
+            <span class="nav-meta">${n} 条报工单 ›</span>
+          </button>`;
+        }).join('')}</div>
+      </div>`).join('') : '<div class="empty">该车间在「车间工人基础表」中暂无工人，请先维护。</div>'}`;
 }
 
 function reportRecordHtml(dept, worker){
