@@ -462,7 +462,9 @@ const BASE_DEPTS = ['成型车间','擦水车间','上釉车间','贴花车间',
 let DEPTS = BASE_DEPTS.slice();
 
 function rebuildDepts(){
-  DEPTS = [...new Set([...deptRows.map(d => d.name).filter(Boolean), ...BASE_DEPTS, ...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)])];
+  const fromData = [...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)];
+  const fromBase = [...new Set(deptRows.map(d => d.name).filter(Boolean))];
+  DEPTS = fromBase.length ? fromBase : [...new Set([...BASE_DEPTS, ...fromData])];
   ['q-dept','sal-dept'].forEach(id => {
     const el = document.getElementById(id);
     if(!el) return;
