@@ -242,7 +242,8 @@ td.num,th.num{text-align:right}
         </div>
         <div class="field">
           <label>生产车间</label>
-          <select id="w-dept"></select>
+          <input id="w-dept" list="deptList" placeholder="如 成型车间" autocomplete="off">
+          <datalist id="deptList"></datalist>
         </div>
         <div class="field">
           <label>工序</label>
@@ -412,7 +413,21 @@ td.num,th.num{text-align:right}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const DEPTS = ['成型车间','擦水车间','上釉车间','贴花车间','包装车间'];
+const BASE_DEPTS = ['成型车间','擦水车间','上釉车间','贴花车间','包装车间'];
+let DEPTS = BASE_DEPTS.slice();
+
+function rebuildDepts(){
+  DEPTS = [...new Set([...BASE_DEPTS, ...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)])];
+  const list = document.getElementById('deptList');
+  if(list) list.innerHTML = DEPTS.map(d => `<option value="${esc(d)}"></option>`).join('');
+  ['q-dept','sal-dept'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    const cur = el.value;
+    el.innerHTML = '<option value="">全部车间</option>' + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if(cur && DEPTS.includes(cur)) el.value = cur;
+  });
+}
 const PRICE_KEY = 'ceramic_price_base_v1';
 const WORKER_KEY = 'ceramic_worker_base_v1';
 const REPORT_KEY = 'ceramic_report_v1';
@@ -802,11 +817,12 @@ function cancelWorkerEdit(){
 
 function saveWorker(ev){
   ev.preventDefault();
-  const dept = document.getElementById('w-dept').value;
+  const dept = document.getElementById('w-dept').value.trim();
   const proc = document.getElementById('w-proc').value.trim();
   const name = document.getElementById('w-name').value.trim();
   const status = document.getElementById('w-status').value;
 
+  if(!dept){ toast('请填写生产车间', 'warn'); return false; }
   if(!name){ toast('请填写工人姓名', 'warn'); return false; }
 
   const dup = workerRows.some((r, i) => r.dept === dept && r.name === name && i !== workerEditIndex);
@@ -824,6 +840,8 @@ function saveWorker(ev){
   document.getElementById('w-name').value = '';
   document.getElementById('w-status').value = '在职';
   renderWorker();
+  rebuildDepts();
+  renderReportPanel();
   document.getElementById('w-name').focus();
   toast('记录已保存');
   return false;
@@ -837,6 +855,8 @@ function delWorker(i){
   }
   saveStore(WORKER_KEY, workerRows);
   renderWorker();
+  rebuildDepts();
+  renderReportPanel();
   cloudDelete('worker', item);
   toast('已删除该条记录', null, {kind:'worker', index:i, item});
 }
@@ -1138,7 +1158,7 @@ function reportDeptHtml(){
   return `
     <h2 class="panel-title">报工单</h2>
     <p class="panel-desc">选择生产车间，逐级进入工人报工单。</p>
-    <div class="nav-grid five">
+    <div class="nav-grid${DEPTS.length === 5 ? ' five' : ''}">
       ${DEPTS.map(d => {
         const wn = workerRows.filter(w => w.dept === d).length;
         const rn = reportRows.filter(r => r.dept === d).length;
@@ -1374,6 +1394,8 @@ function undoDelete(){
     saveStore(WORKER_KEY, workerRows);
     cloudUpsert('worker', item);
     renderWorker();
+    rebuildDepts();
+    renderReportPanel();
   }else{
     reportRows.splice(index, 0, item);
     saveStore(REPORT_KEY, reportRows);
@@ -1396,9 +1418,8 @@ function reloadData(){
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
+  rebuildDepts();
 }
-
-document.getElementById('w-dept').innerHTML = DEPTS.map(d => `<option value="${d}">${d}</option>`).join('');
 
 if(STANDALONE === 'report'){
   rpDept = QS.get('dept') || null;
@@ -1410,14 +1431,10 @@ reloadData();
 renderPrice();
 renderWorker();
 renderReportPanel();
-document.getElementById('q-dept').innerHTML = '<option value="">全部车间</option>'
-  + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
 document.getElementById('q-from').value = monthStartStr();
 document.getElementById('q-to').value = todayStr();
 document.getElementById('s-from').value = monthStartStr();
 document.getElementById('s-to').value = todayStr();
-document.getElementById('sal-dept').innerHTML = '<option value="">全部车间</option>'
-  + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
 refreshSalaryFilters();
 refreshQueryNames();
 refreshQueryWorkers();
