@@ -234,7 +234,7 @@ td.num,th.num{text-align:right}
     <p class="panel-desc">登记各生产车间所属的工人，供报工登记时选择。</p>
 
     <div class="form-card">
-      <h3 id="workerFormTitle">新增记录<span>同一车间下工人不可重复</span></h3>
+      <h3 id="workerFormTitle">新增记录<span>同一车间同一工序下工人不可重复</span></h3>
       <form id="workerForm" class="form-grid two" onsubmit="return saveWorker(event)">
         <div class="field">
           <label>序号</label>
@@ -822,8 +822,8 @@ function saveWorker(ev){
   if(!dept){ toast('请填写生产车间', 'warn'); return false; }
   if(!name){ toast('请填写工人姓名', 'warn'); return false; }
 
-  const dup = workerRows.some((r, i) => r.dept === dept && r.name === name && i !== workerEditIndex);
-  if(dup){ toast('该车间下已存在同名工人', 'warn'); return false; }
+  const dup = workerRows.some((r, i) => r.dept === dept && r.proc === proc && r.name === name && i !== workerEditIndex);
+  if(dup){ toast('该车间该工序下已存在同名工人', 'warn'); return false; }
 
   const item = {id: workerEditIndex !== null ? workerRows[workerEditIndex].id : uid(), dept, proc, name, status};
   if(workerEditIndex !== null) workerRows[workerEditIndex] = item;
