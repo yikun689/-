@@ -109,6 +109,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .btn.primary:hover{transform:translateY(-1px)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .btn.ghost:hover{background:#f3ece2}
+.btn.sm{padding:6px 12px;font-size:12.5px;border-radius:9px}
 .list-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
 .list-head h3{margin:0;font-size:14px}
 .list-head span{font-size:12px;color:var(--muted)}
@@ -379,7 +380,10 @@ td.num,th.num{text-align:right}
 
     <div class="list-head">
       <h3>汇总结果</h3>
-      <span id="qHint">共 0 行</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="qHint">共 0 行</span>
+        <button type="button" class="btn ghost sm" onclick="exportQuery()">导出数据</button>
+      </div>
     </div>
     <div class="table-wrap">
       <table>
@@ -431,7 +435,10 @@ td.num,th.num{text-align:right}
 
     <div class="list-head">
       <h3>工资明细</h3>
-      <span id="sHint">共 0 行</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="sHint">共 0 行</span>
+        <button type="button" class="btn ghost sm" onclick="exportSalary()">导出数据</button>
+      </div>
     </div>
     <div class="table-wrap">
       <table>
@@ -506,6 +513,8 @@ let rpEditIndex = null;
 let baseKind = null;
 let queryOpen = false;
 let salaryOpen = false;
+let queryExportRows = [];
+let salaryExportRows = [];
 
 const fmtMoney = n => '¥' + Number(n).toFixed(2);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1165,6 +1174,33 @@ function renderReportPanel(){
   if(document.getElementById('queryBody')) renderQuery();
 }
 
+/* ---------- 导出 CSV ---------- */
+function downloadCSV(filename, rows){
+  const csv = rows.map(r => r.map(v => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportQuery(){
+  if(queryExportRows.length <= 1){ toast('当前没有可导出的数据', 'warn'); return; }
+  downloadCSV('车间产量汇总_' + todayStr().replace(/-/g, '') + '.csv', queryExportRows);
+}
+
+function exportSalary(){
+  if(salaryExportRows.length <= 1){ toast('当前没有可导出的数据', 'warn'); return; }
+  downloadCSV('工资表_' + todayStr().replace(/-/g, '') + '.csv', salaryExportRows);
+}
+
 /* ---------- 报工汇总报表 ---------- */
 function refreshQueryNames(){
   const sel = document.getElementById('q-name');
@@ -1224,6 +1260,8 @@ function renderQuery(){
       </tr>`).join('')
     : '<tr><td colspan="6"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
   document.getElementById('qHint').textContent = `共 ${rows.length} 行`;
+  queryExportRows = [['生产车间', '工人', '报工日期', '品名', '总数量', '总金额']]
+    .concat(rows.map(r => [r.dept, r.worker, r.date, r.name, r.total, Math.round(r.amount * 100) / 100]));
 }
 
 /* ---------- 工资表 ---------- */
@@ -1284,6 +1322,7 @@ function renderSalary(){
 
   const html = [];
   let rowCount = 0, grandQty = 0, grandAmount = 0;
+  salaryExportRows = [['工人', '生产车间', '工序', '品名', '报工日期', '总板数', '每板', '总余数', '总数量', '工价', '工资']];
   groupList.forEach(g => {
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
     let subQty = 0, subAmount = 0;
@@ -1291,6 +1330,11 @@ function renderSalary(){
       rowCount++;
       subQty += d.total;
       subAmount += d.amount;
+      salaryExportRows.push([g.worker, g.dept, g.proc, g.name, d.date, d.plates,
+        d.perValues.size === 1 ? [...d.perValues][0] : '',
+        d.rest, d.total,
+        d.priceValues.size === 1 ? [...d.priceValues][0] : '',
+        Math.round(d.amount * 100) / 100]);
       html.push(`
       <tr>
         <td>${esc(g.worker)}</td>
@@ -1317,6 +1361,7 @@ function renderSalary(){
         <td class="num">—</td>
         <td class="num money"><strong>${fmtMoney(subAmount)}</strong></td>
       </tr>`);
+    salaryExportRows.push([g.worker, g.dept, g.proc, g.name, '小计', '', '', '', subQty, '', Math.round(subAmount * 100) / 100]);
     grandQty += subQty;
     grandAmount += subAmount;
   });
