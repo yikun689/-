@@ -439,6 +439,7 @@ td.num,th.num{text-align:right}
             <th>生产车间</th>
             <th>工序</th>
             <th>品名</th>
+            <th>报工日期</th>
             <th class="num">总板数</th>
             <th class="num">每板</th>
             <th class="num">总余数</th>
@@ -1262,8 +1263,8 @@ function renderSalary(){
     if(worker && r.worker !== worker) return;
     if(from && r.date < from) return;
     if(to && r.date > to) return;
-    const key = [r.dept, r.worker, r.proc, r.name].join('\u0001');
-    if(!map[key]) map[key] = {dept: r.dept, worker: r.worker, proc: r.proc, name: r.name,
+    const key = [r.dept, r.worker, r.proc, r.name, r.date].join('\u0001');
+    if(!map[key]) map[key] = {dept: r.dept, worker: r.worker, proc: r.proc, name: r.name, date: r.date,
       plates: 0, perValues: new Set(), rest: 0, total: 0, priceValues: new Set(), amount: 0};
     map[key].plates += Number(r.plates) || 0;
     map[key].perValues.add(Number(r.per) || 0);
@@ -1275,14 +1276,16 @@ function renderSalary(){
   const rows = Object.keys(map).map(k => {
     const m = map[k];
     return {
-      dept: m.dept, worker: m.worker, proc: m.proc, name: m.name,
+      dept: m.dept, worker: m.worker, proc: m.proc, name: m.name, date: m.date,
       plates: m.plates,
       per: m.perValues.size === 1 ? [...m.perValues][0] : null,
       rest: m.rest, total: m.total,
       price: m.priceValues.size === 1 ? [...m.priceValues][0] : null,
       amount: Math.round(m.amount * 100) / 100
     };
-  }).sort((a, b) => a.worker.localeCompare(b.worker) || a.dept.localeCompare(b.dept)
+  }).sort((a, b) => a.worker.localeCompare(b.worker)
+    || b.date.localeCompare(a.date)
+    || a.dept.localeCompare(b.dept)
     || a.name.localeCompare(b.name) || a.proc.localeCompare(b.proc));
 
   document.getElementById('salaryBody').innerHTML = rows.length ? rows.map(r => `
@@ -1291,6 +1294,7 @@ function renderSalary(){
         <td><span class="tag">${esc(r.dept)}</span></td>
         <td><span class="tag">${esc(r.proc)}</span></td>
         <td>${esc(r.name)}</td>
+        <td>${esc(r.date)}</td>
         <td class="num">${r.plates}</td>
         <td class="num">${r.per === null ? '—' : r.per}</td>
         <td class="num">${r.rest}</td>
@@ -1298,7 +1302,7 @@ function renderSalary(){
         <td class="num">${r.price === null ? '—' : r.price.toFixed(2)}</td>
         <td class="num money">${fmtMoney(r.amount)}</td>
       </tr>`).join('')
-    : '<tr><td colspan="10"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
+    : '<tr><td colspan="11"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
 
   const sum = rows.reduce((s, r) => s + r.amount, 0);
   document.getElementById('sHint').textContent = `共 ${rows.length} 行 · 合计 ${fmtMoney(sum)}`;
