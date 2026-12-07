@@ -509,17 +509,16 @@ async function syncFromCloud(){
       saveStore(WORKER_KEY, workerRows);
     }
 
-    if(!r.data.length && reportRows.length){
-      const { error } = await db.from('report').upsert(reportRows);
-      if(error) throw error;
-    }else if(r.data.length){
+    if(r.data.length){
       reportRows = r.data.map(x => ({
         id: x.id, date: x.date, dept: x.dept, worker: x.worker, name: x.name, proc: x.proc,
         plates: Number(x.plates) || 0, per: Number(x.per) || 0, rest: Number(x.rest) || 0,
         total: Number(x.total) || 0, price: Number(x.price) || 0, amount: Number(x.amount) || 0
       }));
-      saveStore(REPORT_KEY, reportRows);
+    }else{
+      reportRows = [];
     }
+    saveStore(REPORT_KEY, reportRows);
 
     rebuildDepts();
     renderPrice();
@@ -606,7 +605,7 @@ function baseHomeHtml(){
 
 function openBaseWindow(kind){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=' + kind, '_blank', 'width=1120,height=860');
+  window.open(base + '?table=' + kind + '&_t=' + Date.now(), '_blank', 'width=1120,height=860');
 }
 
 function renderBasePanel(){
@@ -643,12 +642,12 @@ function reportViewHomeHtml(){
 
 function openQueryWindow(){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=query', '_blank', 'width=1120,height=860');
+  window.open(base + '?table=query&_t=' + Date.now(), '_blank', 'width=1120,height=860');
 }
 
 function openSalaryWindow(){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=salary', '_blank', 'width=1120,height=860');
+  window.open(base + '?table=salary&_t=' + Date.now(), '_blank', 'width=1120,height=860');
 }
 
 function renderReportViewPanel(){
@@ -1145,7 +1144,7 @@ function renderSalary(){
 
 function openReportWindow(dept, worker){
   const base = location.href.split('#')[0].split('?')[0];
-  let url = base + '?table=report';
+  let url = base + '?table=report&_t=' + Date.now();
   if(dept) url += '&dept=' + encodeURIComponent(dept);
   if(worker) url += '&worker=' + encodeURIComponent(worker);
   window.open(url, '_blank', 'width=1120,height=860');
