@@ -242,8 +242,7 @@ td.num,th.num{text-align:right}
         </div>
         <div class="field">
           <label>生产车间</label>
-          <input id="w-dept" list="deptList" placeholder="如 成型车间" autocomplete="off">
-          <datalist id="deptList"></datalist>
+          <input id="w-dept" placeholder="如 成型车间" autocomplete="off">
         </div>
         <div class="field">
           <label>工序</label>
@@ -418,8 +417,6 @@ let DEPTS = BASE_DEPTS.slice();
 
 function rebuildDepts(){
   DEPTS = [...new Set([...BASE_DEPTS, ...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)])];
-  const list = document.getElementById('deptList');
-  if(list) list.innerHTML = DEPTS.map(d => `<option value="${esc(d)}"></option>`).join('');
   ['q-dept','sal-dept'].forEach(id => {
     const el = document.getElementById(id);
     if(!el) return;
