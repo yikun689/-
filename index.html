@@ -521,6 +521,7 @@ async function syncFromCloud(){
       saveStore(REPORT_KEY, reportRows);
     }
 
+    rebuildDepts();
     renderPrice();
     renderWorker();
     renderReportPanel();
@@ -1456,6 +1457,20 @@ renderReportViewPanel();
 
 /* 已配置 Supabase 时：拉取云端数据，并把本地已有数据回传 */
 syncFromCloud();
+
+/* 云端数据变动时自动刷新当前窗口（跨设备同步） */
+if(db){
+  let rtTimer = null;
+  const scheduleCloudSync = () => {
+    clearTimeout(rtTimer);
+    rtTimer = setTimeout(() => { syncFromCloud(); }, 500);
+  };
+  db.channel('ceramic-sync')
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'worker_base'}, scheduleCloudSync)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'price_base'}, scheduleCloudSync)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'report'}, scheduleCloudSync)
+    .subscribe();
+}
 
 /* 其他窗口修改数据后同步刷新当前窗口 */
 window.addEventListener('storage', e => {
