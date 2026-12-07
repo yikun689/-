@@ -119,6 +119,8 @@ thead th{position:sticky;top:0;background:#faf4ea;color:var(--muted);font-size:1
 tbody td{padding:10px 14px;border-bottom:1px solid #f4ecdf;white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:#fffaf2}
+tbody tr.sum-row td{background:#faf4ea;border-top:1px solid var(--line);font-size:12.5px}
+tbody tr.sum-row:hover td{background:#faf4ea}
 td.num,th.num{text-align:right}
 .tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--clay-soft);color:var(--clay-dark)}
 .tag.off{background:#efe6d9;color:#8a7c6d}
@@ -1256,56 +1258,73 @@ function renderSalary(){
   const from = document.getElementById('s-from').value;
   const to = document.getElementById('s-to').value;
 
-  const map = {};
+  const groups = {};
   reportRows.forEach(r => {
     if(dept && r.dept !== dept) return;
     if(proc && r.proc !== proc) return;
     if(worker && r.worker !== worker) return;
     if(from && r.date < from) return;
     if(to && r.date > to) return;
-    const key = [r.dept, r.worker, r.proc, r.name, r.date].join('\u0001');
-    if(!map[key]) map[key] = {dept: r.dept, worker: r.worker, proc: r.proc, name: r.name, date: r.date,
-      plates: 0, perValues: new Set(), rest: 0, total: 0, priceValues: new Set(), amount: 0};
-    map[key].plates += Number(r.plates) || 0;
-    map[key].perValues.add(Number(r.per) || 0);
-    map[key].rest += Number(r.rest) || 0;
-    map[key].total += Number(r.total) || 0;
-    map[key].priceValues.add(Number(r.price) || 0);
-    map[key].amount += Number(r.amount) || 0;
+    const gk = [r.dept, r.worker, r.proc, r.name].join('\u0001');
+    if(!groups[gk]) groups[gk] = {dept: r.dept, worker: r.worker, proc: r.proc, name: r.name, dates: {}};
+    const g = groups[gk];
+    if(!g.dates[r.date]) g.dates[r.date] = {date: r.date, plates: 0, perValues: new Set(), rest: 0, total: 0, priceValues: new Set(), amount: 0};
+    const d = g.dates[r.date];
+    d.plates += Number(r.plates) || 0;
+    d.perValues.add(Number(r.per) || 0);
+    d.rest += Number(r.rest) || 0;
+    d.total += Number(r.total) || 0;
+    d.priceValues.add(Number(r.price) || 0);
+    d.amount += Number(r.amount) || 0;
   });
-  const rows = Object.keys(map).map(k => {
-    const m = map[k];
-    return {
-      dept: m.dept, worker: m.worker, proc: m.proc, name: m.name, date: m.date,
-      plates: m.plates,
-      per: m.perValues.size === 1 ? [...m.perValues][0] : null,
-      rest: m.rest, total: m.total,
-      price: m.priceValues.size === 1 ? [...m.priceValues][0] : null,
-      amount: Math.round(m.amount * 100) / 100
-    };
-  }).sort((a, b) => a.worker.localeCompare(b.worker)
-    || b.date.localeCompare(a.date)
-    || a.dept.localeCompare(b.dept)
-    || a.name.localeCompare(b.name) || a.proc.localeCompare(b.proc));
 
-  document.getElementById('salaryBody').innerHTML = rows.length ? rows.map(r => `
+  const groupList = Object.keys(groups).map(k => groups[k]).sort((a, b) =>
+    a.worker.localeCompare(b.worker) || a.dept.localeCompare(b.dept)
+    || a.proc.localeCompare(b.proc) || a.name.localeCompare(b.name));
+
+  const html = [];
+  let rowCount = 0, grandQty = 0, grandAmount = 0;
+  groupList.forEach(g => {
+    const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
+    let subQty = 0, subAmount = 0;
+    dates.forEach(d => {
+      rowCount++;
+      subQty += d.total;
+      subAmount += d.amount;
+      html.push(`
       <tr>
-        <td>${esc(r.worker)}</td>
-        <td><span class="tag">${esc(r.dept)}</span></td>
-        <td><span class="tag">${esc(r.proc)}</span></td>
-        <td>${esc(r.name)}</td>
-        <td>${esc(r.date)}</td>
-        <td class="num">${r.plates}</td>
-        <td class="num">${r.per === null ? '—' : r.per}</td>
-        <td class="num">${r.rest}</td>
-        <td class="num">${r.total}</td>
-        <td class="num">${r.price === null ? '—' : r.price.toFixed(2)}</td>
-        <td class="num money">${fmtMoney(r.amount)}</td>
-      </tr>`).join('')
+        <td>${esc(g.worker)}</td>
+        <td><span class="tag">${esc(g.dept)}</span></td>
+        <td><span class="tag">${esc(g.proc)}</span></td>
+        <td>${esc(g.name)}</td>
+        <td>${esc(d.date)}</td>
+        <td class="num">${d.plates}</td>
+        <td class="num">${d.perValues.size === 1 ? [...d.perValues][0] : '—'}</td>
+        <td class="num">${d.rest}</td>
+        <td class="num">${d.total}</td>
+        <td class="num">${d.priceValues.size === 1 ? [...d.priceValues][0].toFixed(2) : '—'}</td>
+        <td class="num money">${fmtMoney(d.amount)}</td>
+      </tr>`);
+    });
+    html.push(`
+      <tr class="sum-row">
+        <td colspan="4">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num"><strong>${subQty}</strong></td>
+        <td class="num">—</td>
+        <td class="num money"><strong>${fmtMoney(subAmount)}</strong></td>
+      </tr>`);
+    grandQty += subQty;
+    grandAmount += subAmount;
+  });
+
+  document.getElementById('salaryBody').innerHTML = html.length ? html.join('')
     : '<tr><td colspan="11"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
 
-  const sum = rows.reduce((s, r) => s + r.amount, 0);
-  document.getElementById('sHint').textContent = `共 ${rows.length} 行 · 合计 ${fmtMoney(sum)}`;
+  document.getElementById('sHint').textContent = `共 ${rowCount} 行明细 · 总数量 ${grandQty} · 合计 ${fmtMoney(grandAmount)}`;
 }
 
 function openReportWindow(dept, worker){
