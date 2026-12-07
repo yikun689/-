@@ -138,6 +138,11 @@ td.num,th.num{text-align:right}
 .toast.warn{background:#8a5410}
 .toast-act{border:0;background:rgba(255,255,255,.16);color:#fff;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
 .toast-act:hover{background:rgba(255,255,255,.3)}
+.confirm-mask{position:fixed;inset:0;background:rgba(35,30,24,.42);display:none;align-items:center;justify-content:center;z-index:1000;padding:20px}
+.confirm-mask.show{display:flex}
+.confirm-box{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:22px;max-width:360px;width:100%}
+.confirm-box p{margin:0 0 18px;font-size:14px;line-height:1.55}
+.confirm-actions{display:flex;justify-content:flex-end;gap:10px}
 @media(max-width:860px){
   .form-grid,.form-grid.two{grid-template-columns:1fr 1fr}
   .form-grid.report{grid-template-columns:1fr 1fr}
@@ -465,6 +470,16 @@ td.num,th.num{text-align:right}
 </main>
 
 <div id="toast" class="toast"><span id="toastMsg"></span><button type="button" class="toast-act" id="toastAct" style="display:none" onclick="undoDelete()">撤销</button></div>
+
+<div id="confirmMask" class="confirm-mask">
+  <div class="confirm-box">
+    <p id="confirmMsg"></p>
+    <div class="confirm-actions">
+      <button type="button" class="btn ghost" onclick="closeConfirm(false)">取消</button>
+      <button type="button" class="btn primary" onclick="closeConfirm(true)">确定删除</button>
+    </div>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -827,10 +842,10 @@ function savePrice(ev){
   return false;
 }
 
-function delPrice(i){
+async function delPrice(i){
   const target = priceRows[i];
   if(!target) return;
-  if(!window.confirm(`确定删除「${target.name} · ${target.proc}」这条工价记录吗？`)) return;
+  if(!await askConfirm(`确定删除「${target.name} · ${target.proc}」这条工价记录吗？`)) return;
   const [item] = priceRows.splice(i, 1);
   if(editIndex !== null){
     if(editIndex === i) cancelEdit();
@@ -946,10 +961,10 @@ function saveWorker(ev){
   return false;
 }
 
-function delWorker(i){
+async function delWorker(i){
   const target = workerRows[i];
   if(!target) return;
-  if(!window.confirm(`确定删除工人「${target.name}」的记录吗？`)) return;
+  if(!await askConfirm(`确定删除工人「${target.name}」的记录吗？`)) return;
   const [item] = workerRows.splice(i, 1);
   if(workerEditIndex !== null){
     if(workerEditIndex === i) cancelWorkerEdit();
@@ -1033,10 +1048,10 @@ function saveDept(ev){
   return false;
 }
 
-function delDept(i){
+async function delDept(i){
   const target = deptRows[i];
   if(!target) return;
-  if(!window.confirm(`确定删除生产车间「${target.name}」吗？`)) return;
+  if(!await askConfirm(`确定删除生产车间「${target.name}」吗？`)) return;
   const [item] = deptRows.splice(i, 1);
   if(deptEditIndex !== null){
     if(deptEditIndex === i) cancelDeptEdit();
@@ -1604,10 +1619,10 @@ function saveReport(ev){
   return false;
 }
 
-function delReport(i){
+async function delReport(i){
   const target = reportRows[i];
   if(!target) return;
-  if(!window.confirm(`确定删除 ${target.date}「${target.name}」这笔报工单吗？`)) return;
+  if(!await askConfirm(`确定删除 ${target.date}「${target.name}」这笔报工单吗？`)) return;
   const [item] = reportRows.splice(i, 1);
   if(rpEditIndex !== null){
     if(rpEditIndex === i) rpEditIndex = null;
@@ -1617,6 +1632,24 @@ function delReport(i){
   renderReportPanel();
   cloudDelete('report', item);
   toast('已删除该报工单', null, {kind:'report', index:i, item});
+}
+
+/* ---------- 删除确认弹层 ---------- */
+let confirmResolve = null;
+
+function askConfirm(msg){
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmMask').classList.add('show');
+  return new Promise(resolve => { confirmResolve = resolve; });
+}
+
+function closeConfirm(ok){
+  document.getElementById('confirmMask').classList.remove('show');
+  if(confirmResolve){
+    const resolve = confirmResolve;
+    confirmResolve = null;
+    resolve(ok);
+  }
 }
 
 /* ---------- 提示与撤销删除 ---------- */
