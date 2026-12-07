@@ -246,7 +246,7 @@ td.num,th.num{text-align:right}
         </div>
         <div class="field">
           <label>生产车间</label>
-          <input id="w-dept" placeholder="如 成型车间" autocomplete="off">
+          <select id="w-dept"></select>
         </div>
         <div class="field">
           <label>工序</label>
@@ -836,6 +836,17 @@ function refreshWorkerProcOptions(keep){
   sel.value = procs.includes(cur) ? cur : '';
 }
 
+function refreshWorkerDeptOptions(keep){
+  const sel = document.getElementById('w-dept');
+  if(!sel) return;
+  const cur = keep !== undefined ? keep : sel.value;
+  let depts = [...new Set(deptRows.map(d => d.name).filter(Boolean))];
+  if(keep && !depts.includes(keep)) depts = [keep, ...depts];
+  sel.innerHTML = '<option value="">（请选择车间）</option>'
+    + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  sel.value = depts.includes(cur) ? cur : '';
+}
+
 function renderWorker(){
   const tbody = document.getElementById('workerBody');
   tbody.innerHTML = workerRows.length ? workerRows.map((r, i) => `
@@ -867,7 +878,7 @@ function setWorkerMode(editing){
 function editWorker(i){
   workerEditIndex = i;
   const r = workerRows[i];
-  document.getElementById('w-dept').value = r.dept;
+  refreshWorkerDeptOptions(r.dept);
   refreshWorkerProcOptions(r.proc || '');
   document.getElementById('w-proc').value = r.proc || '';
   document.getElementById('w-name').value = r.name;
@@ -893,7 +904,7 @@ function saveWorker(ev){
   const name = document.getElementById('w-name').value.trim();
   const status = document.getElementById('w-status').value;
 
-  if(!dept){ toast('请填写生产车间', 'warn'); return false; }
+  if(!dept){ toast(deptRows.length ? '请选择生产车间' : '请先在「生产车间基础表」新增车间', 'warn'); return false; }
   if(!name){ toast('请填写工人姓名', 'warn'); return false; }
 
   const dup = workerRows.some((r, i) => r.dept === dept && r.proc === proc && r.name === name && i !== workerEditIndex);
@@ -949,6 +960,7 @@ function renderDept(){
 
   document.getElementById('d-no').value = deptEditIndex !== null ? deptEditIndex + 1 : deptRows.length + 1;
   document.getElementById('deptHint').textContent = `共 ${deptRows.length} 条 · 序号自动编号`;
+  refreshWorkerDeptOptions();
   refreshBaseHome();
   updateCount();
 }
