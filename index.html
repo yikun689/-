@@ -95,6 +95,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .form-grid.dept{grid-template-columns:110px minmax(0,1fr)}
 .form-grid.report{grid-template-columns:repeat(4,minmax(0,1fr))}
 .form-grid.query{grid-template-columns:repeat(5,minmax(0,1fr))}
+.form-grid.query6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field label{font-size:11.5px;color:var(--muted);font-weight:600}
 .field input,.field select{height:42px;border:1px solid #e3d7c6;border-radius:11px;background:#fff;padding:0 12px;
@@ -148,6 +149,7 @@ td.num,th.num{text-align:right}
   .form-grid,.form-grid.two{grid-template-columns:1fr 1fr}
   .form-grid.report{grid-template-columns:1fr 1fr}
   .form-grid.query{grid-template-columns:1fr 1fr}
+  .form-grid.query6{grid-template-columns:1fr 1fr}
 }
 @media(max-width:640px){
   .topbar{padding:10px 16px}
@@ -360,7 +362,7 @@ td.num,th.num{text-align:right}
 
     <div class="form-card">
       <h3>筛选条件<span>选择后结果即时更新</span></h3>
-      <div class="form-grid query">
+      <div class="form-grid query6">
         <div class="field">
           <label>生产车间</label>
           <select id="q-dept" onchange="refreshQueryWorkers()"></select>
@@ -368,6 +370,10 @@ td.num,th.num{text-align:right}
         <div class="field">
           <label>工人</label>
           <select id="q-worker" onchange="renderQuery()"></select>
+        </div>
+        <div class="field">
+          <label>工序</label>
+          <select id="q-proc" onchange="renderQuery()"></select>
         </div>
         <div class="field">
           <label>品名</label>
@@ -616,6 +622,7 @@ async function syncFromCloud(){
     renderDept();
     renderReportPanel();
     refreshSalaryFilters();
+    refreshQueryProcs();
     refreshQueryWorkers();
     renderBasePanel();
     renderReportViewPanel();
@@ -778,6 +785,7 @@ function renderPrice(){
   document.getElementById('f-no').value = editIndex !== null ? editIndex + 1 : priceRows.length + 1;
   document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 序号自动编号`;
   refreshQueryNames();
+  refreshQueryProcs();
   refreshWorkerProcOptions();
   refreshBaseHome();
   updateCount();
@@ -1240,6 +1248,16 @@ function refreshQueryNames(){
   if(names.includes(cur)) sel.value = cur;
 }
 
+function refreshQueryProcs(){
+  const sel = document.getElementById('q-proc');
+  if(!sel) return;
+  const cur = sel.value;
+  const procs = [...new Set([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)].filter(Boolean))];
+  sel.innerHTML = '<option value="">全部工序</option>'
+    + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  if(procs.includes(cur)) sel.value = cur;
+}
+
 function refreshQueryWorkers(){
   const dept = document.getElementById('q-dept').value;
   const sel = document.getElementById('q-worker');
@@ -1255,6 +1273,7 @@ function renderQuery(){
   if(!deptSel || !workerSel) return;
   const dept = deptSel.value;
   const worker = workerSel.value;
+  const proc = document.getElementById('q-proc').value;
   const name = document.getElementById('q-name').value;
   const from = document.getElementById('q-from').value;
   const to = document.getElementById('q-to').value;
@@ -1263,6 +1282,7 @@ function renderQuery(){
   reportRows.forEach(r => {
     if(dept && r.dept !== dept) return;
     if(worker && r.worker !== worker) return;
+    if(proc && r.proc !== proc) return;
     if(name && r.name !== name) return;
     if(from && r.date < from) return;
     if(to && r.date > to) return;
@@ -1803,6 +1823,7 @@ document.getElementById('s-from').value = monthStartStr();
 document.getElementById('s-to').value = todayStr();
 refreshSalaryFilters();
 refreshQueryNames();
+refreshQueryProcs();
 refreshQueryWorkers();
 setPriceMode(false);
 setWorkerMode(false);
@@ -1835,6 +1856,7 @@ window.addEventListener('storage', e => {
   renderWorker();
   renderDept();
   renderReportPanel();
+  refreshQueryProcs();
   refreshQueryWorkers();
   refreshSalaryFilters();
 });
