@@ -1705,6 +1705,15 @@ function cancelReportEdit(){
   renderReportPanel();
 }
 
+function copyReport(i){
+  const r = reportRows[i];
+  if(!r) return;
+  rpEditIndex = null;
+  renderReportPanel();
+  fillReportForm(r);
+  toast('已带入该行数据，可修改后保存为新报工单');
+}
+
 function reportDeptHtml(){
   return `
     <h2 class="panel-title">报工单</h2>
@@ -1844,6 +1853,7 @@ function reportRecordHtml(dept, worker){
               <td class="num money">${fmtMoney(r.amount)}</td>
               <td class="num">
                 <button type="button" class="link-btn" onclick="editReport(${i})">修改</button>
+                <button type="button" class="link-btn" onclick="copyReport(${i})">复制</button>
                 <button type="button" class="link-btn del" onclick="delReport(${i})">删除</button>
               </td>
             </tr>`).join('') : '<tr><td colspan="10"><div class="empty">该工人暂无报工单，请在上方表单新增。</div></td></tr>'}
