@@ -356,7 +356,7 @@ td.num,th.num{text-align:right}
   <!-- 车间产量汇总表 -->
   <section class="panel" id="panel-query">
     <h2 class="panel-title">车间产量汇总表</h2>
-    <p class="panel-desc">按生产车间、工人、报工日期范围筛选，列表按「车间 + 工人 + 报工日期 + 品名」汇总总数量与总金额。</p>
+    <p class="panel-desc">按生产车间、工人、品名及报工日期范围筛选，列表按「工人 + 车间 + 工序 + 品名 + 报工日期」显示，并含分组小计与合计。</p>
 
     <div class="form-card">
       <h3>筛选条件<span>选择后结果即时更新</span></h3>
@@ -395,12 +395,15 @@ td.num,th.num{text-align:right}
       <table>
         <thead>
           <tr>
-            <th>生产车间</th>
             <th>工人</th>
-            <th>报工日期</th>
+            <th>生产车间</th>
+            <th>工序</th>
             <th>品名</th>
+            <th>报工日期</th>
+            <th class="num">总板数</th>
+            <th class="num">每板</th>
+            <th class="num">总余数</th>
             <th class="num">总数量</th>
-            <th class="num">总金额</th>
           </tr>
         </thead>
         <tbody id="queryBody"></tbody>
@@ -1256,37 +1259,81 @@ function renderQuery(){
   const from = document.getElementById('q-from').value;
   const to = document.getElementById('q-to').value;
 
-  const map = {};
+  const groups = {};
   reportRows.forEach(r => {
     if(dept && r.dept !== dept) return;
     if(worker && r.worker !== worker) return;
     if(name && r.name !== name) return;
     if(from && r.date < from) return;
     if(to && r.date > to) return;
-    const key = [r.dept, r.worker, r.date, r.name].join('\u0001');
-    if(!map[key]) map[key] = {dept: r.dept, worker: r.worker, date: r.date, name: r.name, total: 0, amount: 0};
-    map[key].total += Number(r.total) || 0;
-    map[key].amount += Number(r.amount) || 0;
+    const gk = [r.dept, r.worker, r.proc, r.name].join('\u0001');
+    if(!groups[gk]) groups[gk] = {dept: r.dept, worker: r.worker, proc: r.proc, name: r.name, dates: {}};
+    const g = groups[gk];
+    if(!g.dates[r.date]) g.dates[r.date] = {date: r.date, plates: 0, perValues: new Set(), rest: 0, total: 0};
+    const d = g.dates[r.date];
+    d.plates += Number(r.plates) || 0;
+    d.perValues.add(Number(r.per) || 0);
+    d.rest += Number(r.rest) || 0;
+    d.total += Number(r.total) || 0;
   });
-  const rows = Object.keys(map).map(k => map[k])
-    .sort((a, b) => b.date.localeCompare(a.date)
-      || a.dept.localeCompare(b.dept)
-      || a.worker.localeCompare(b.worker)
-      || a.name.localeCompare(b.name));
 
-  document.getElementById('queryBody').innerHTML = rows.length ? rows.map(r => `
+  const groupList = Object.keys(groups).map(k => groups[k]).sort((a, b) =>
+    a.worker.localeCompare(b.worker) || a.dept.localeCompare(b.dept)
+    || a.proc.localeCompare(b.proc) || a.name.localeCompare(b.name));
+
+  const html = [];
+  let rowCount = 0, grandQty = 0;
+  queryExportRows = [['工人', '生产车间', '工序', '品名', '报工日期', '总板数', '每板', '总余数', '总数量']];
+  groupList.forEach(g => {
+    const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
+    let subQty = 0;
+    dates.forEach(d => {
+      rowCount++;
+      subQty += d.total;
+      queryExportRows.push([g.worker, g.dept, g.proc, g.name, d.date, d.plates,
+        d.perValues.size === 1 ? [...d.perValues][0] : '', d.rest, d.total]);
+      html.push(`
       <tr>
-        <td><span class="tag">${esc(r.dept)}</span></td>
-        <td>${esc(r.worker)}</td>
-        <td>${esc(r.date)}</td>
-        <td>${esc(r.name)}</td>
-        <td class="num">${r.total}</td>
-        <td class="num money">${fmtMoney(r.amount)}</td>
-      </tr>`).join('')
-    : '<tr><td colspan="6"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
-  document.getElementById('qHint').textContent = `共 ${rows.length} 行`;
-  queryExportRows = [['生产车间', '工人', '报工日期', '品名', '总数量', '总金额']]
-    .concat(rows.map(r => [r.dept, r.worker, r.date, r.name, r.total, Math.round(r.amount * 100) / 100]));
+        <td>${esc(g.worker)}</td>
+        <td><span class="tag">${esc(g.dept)}</span></td>
+        <td><span class="tag">${esc(g.proc)}</span></td>
+        <td>${esc(g.name)}</td>
+        <td>${esc(d.date)}</td>
+        <td class="num">${d.plates}</td>
+        <td class="num">${d.perValues.size === 1 ? [...d.perValues][0] : '—'}</td>
+        <td class="num">${d.rest}</td>
+        <td class="num">${d.total}</td>
+      </tr>`);
+    });
+    html.push(`
+      <tr class="sum-row">
+        <td colspan="4">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num"><strong>${subQty}</strong></td>
+      </tr>`);
+    queryExportRows.push([g.worker, g.dept, g.proc, g.name, '小计', '', '', '', subQty]);
+    grandQty += subQty;
+  });
+
+  if(html.length){
+    html.push(`
+      <tr class="total-row">
+        <td colspan="4">合计</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">${grandQty}</td>
+      </tr>`);
+    queryExportRows.push(['合计', '', '', '', '', '', '', '', grandQty]);
+  }
+
+  document.getElementById('queryBody').innerHTML = html.length ? html.join('')
+    : '<tr><td colspan="9"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
+  document.getElementById('qHint').textContent = `共 ${rowCount} 行明细 · 总数量 ${grandQty}`;
 }
 
 /* ---------- 工资表 ---------- */
