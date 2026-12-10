@@ -1,6 +1,8 @@
 # 本地凭据与临时文件，禁止提交
 gitee*.txt
 supabase*.txt
+TRAE*.txt
+系统外部网址.txt
 仓库地址.txt
 *.zip
 
