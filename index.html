@@ -407,8 +407,8 @@ td.num,th.num{text-align:right}
             <th>工人</th>
             <th>生产车间</th>
             <th>工序</th>
-            <th>品名</th>
             <th>报工日期</th>
+            <th>品名</th>
             <th class="num">总板数</th>
             <th class="num">每板</th>
             <th class="num">总余数</th>
@@ -465,8 +465,8 @@ td.num,th.num{text-align:right}
             <th>工人</th>
             <th>生产车间</th>
             <th>工序</th>
-            <th>品名</th>
             <th>报工日期</th>
+            <th>品名</th>
             <th class="num">总板数</th>
             <th class="num">每板</th>
             <th class="num">总余数</th>
@@ -1502,22 +1502,22 @@ function renderQuery(){
 
   const html = [];
   let rowCount = 0, grandQty = 0;
-  queryExportRows = [['工人', '生产车间', '工序', '品名', '报工日期', '总板数', '每板', '总余数', '总数量']];
+  queryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板', '总余数', '总数量']];
   groupList.forEach(g => {
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
     let subQty = 0;
     dates.forEach(d => {
       rowCount++;
       subQty += d.total;
-      queryExportRows.push([g.worker, g.dept, g.proc, g.name, d.date, d.plates,
+      queryExportRows.push([g.worker, g.dept, g.proc, d.date, g.name, d.plates,
         d.perValues.size === 1 ? [...d.perValues][0] : '', d.rest, d.total]);
       html.push(`
       <tr>
         <td>${esc(g.worker)}</td>
         <td><span class="tag">${esc(g.dept)}</span></td>
         <td><span class="tag">${esc(g.proc)}</span></td>
-        <td>${esc(g.name)}</td>
         <td>${esc(d.date)}</td>
+        <td>${esc(g.name)}</td>
         <td class="num">${d.plates}</td>
         <td class="num">${d.perValues.size === 1 ? [...d.perValues][0] : '—'}</td>
         <td class="num">${d.rest}</td>
@@ -1526,22 +1526,20 @@ function renderQuery(){
     });
     html.push(`
       <tr class="sum-row">
-        <td colspan="4">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
-        <td class="num">—</td>
+        <td colspan="5">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
         <td class="num">—</td>
         <td class="num">—</td>
         <td class="num">—</td>
         <td class="num"><strong>${subQty}</strong></td>
       </tr>`);
-    queryExportRows.push([g.worker, g.dept, g.proc, g.name, '小计', '', '', '', subQty]);
+    queryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, '', '', '', subQty]);
     grandQty += subQty;
   });
 
   if(html.length){
     html.push(`
       <tr class="total-row">
-        <td colspan="4">合计</td>
-        <td class="num">—</td>
+        <td colspan="5">合计</td>
         <td class="num">—</td>
         <td class="num">—</td>
         <td class="num">—</td>
@@ -1613,7 +1611,7 @@ function renderSalary(){
 
   const html = [];
   let rowCount = 0, grandQty = 0, grandAmount = 0;
-  salaryExportRows = [['工人', '生产车间', '工序', '品名', '报工日期', '总板数', '每板', '总余数', '总数量', '工价', '工资']];
+  salaryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板', '总余数', '总数量', '工价', '工资']];
   groupList.forEach(g => {
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
     let subQty = 0, subAmount = 0;
@@ -1621,7 +1619,7 @@ function renderSalary(){
       rowCount++;
       subQty += d.total;
       subAmount += d.amount;
-      salaryExportRows.push([g.worker, g.dept, g.proc, g.name, d.date, d.plates,
+      salaryExportRows.push([g.worker, g.dept, g.proc, d.date, g.name, d.plates,
         d.perValues.size === 1 ? [...d.perValues][0] : '',
         d.rest, d.total,
         d.priceValues.size === 1 ? [...d.priceValues][0] : '',
@@ -1631,8 +1629,8 @@ function renderSalary(){
         <td>${esc(g.worker)}</td>
         <td><span class="tag">${esc(g.dept)}</span></td>
         <td><span class="tag">${esc(g.proc)}</span></td>
-        <td>${esc(g.name)}</td>
         <td>${esc(d.date)}</td>
+        <td>${esc(g.name)}</td>
         <td class="num">${d.plates}</td>
         <td class="num">${d.perValues.size === 1 ? [...d.perValues][0] : '—'}</td>
         <td class="num">${d.rest}</td>
@@ -1643,8 +1641,7 @@ function renderSalary(){
     });
     html.push(`
       <tr class="sum-row">
-        <td colspan="4">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
-        <td class="num">—</td>
+        <td colspan="5">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
         <td class="num">—</td>
         <td class="num">—</td>
         <td class="num">—</td>
@@ -1652,7 +1649,7 @@ function renderSalary(){
         <td class="num">—</td>
         <td class="num money"><strong>${fmtMoney(subAmount)}</strong></td>
       </tr>`);
-    salaryExportRows.push([g.worker, g.dept, g.proc, g.name, '小计', '', '', '', subQty, '', Math.round(subAmount * 100) / 100]);
+    salaryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, '', '', '', subQty, '', Math.round(subAmount * 100) / 100]);
     grandQty += subQty;
     grandAmount += subAmount;
   });
@@ -1660,8 +1657,7 @@ function renderSalary(){
   if(html.length){
     html.push(`
       <tr class="total-row">
-        <td colspan="4">合计</td>
-        <td class="num">—</td>
+        <td colspan="5">合计</td>
         <td class="num">—</td>
         <td class="num">—</td>
         <td class="num">—</td>
