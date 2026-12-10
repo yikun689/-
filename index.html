@@ -90,7 +90,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .form-card{background:#faf5ec;border:1px solid #eedfce;border-radius:16px;padding:20px;margin-bottom:24px}
 .form-card h3{margin:0 0 16px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .form-card h3 span{font-size:11.5px;font-weight:500;color:var(--muted)}
-.form-grid{display:grid;grid-template-columns:110px 1.4fr 1fr 1fr;gap:12px}
+.form-grid{display:grid;grid-template-columns:110px 1.4fr 1fr 1fr 1fr;gap:12px}
 .form-grid.two{grid-template-columns:110px 1fr 1fr 1fr 120px}
 .form-grid.dept{grid-template-columns:110px minmax(0,1fr)}
 .form-grid.report{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -197,7 +197,7 @@ td.num,th.num{text-align:right}
   <!-- 产品工序工价基础表 -->
   <section class="panel" id="panel-price">
     <h2 class="panel-title">产品工序工价基础表</h2>
-    <p class="panel-desc">序号自动编码，从 1 开始；工价统一保留两位小数。</p>
+    <p class="panel-desc">序号自动编码，从 1 开始；每板/每斗为整数，工价统一保留两位小数。</p>
 
     <div class="form-card">
       <h3 id="formTitle">新增记录<span>序号由系统自动生成</span></h3>
@@ -215,11 +215,15 @@ td.num,th.num{text-align:right}
           <input id="f-proc" placeholder="如 成型" autocomplete="off">
         </div>
         <div class="field">
+          <label>每板/每斗</label>
+          <input id="f-per" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+        </div>
+        <div class="field">
           <label>工价（元）</label>
           <input id="f-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" onblur="formatPrice(this)">
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">保存后自动按序编号，工价显示为两位小数</span>
+          <span class="form-tip">保存后自动按序编号，报工单的每板/每斗按此表带出</span>
           <button type="button" class="btn ghost" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消修改</button>
           <button type="submit" class="btn primary" id="submitBtn">保存记录</button>
         </div>
@@ -237,6 +241,7 @@ td.num,th.num{text-align:right}
             <th style="width:80px">序号</th>
             <th>品名</th>
             <th>工序</th>
+            <th class="num">每板/每斗</th>
             <th class="num">工价（元）</th>
             <th style="width:132px"></th>
           </tr>
@@ -410,7 +415,7 @@ td.num,th.num{text-align:right}
             <th>报工日期</th>
             <th>品名</th>
             <th class="num">总板数</th>
-            <th class="num">每板</th>
+            <th class="num">每板/每斗</th>
             <th class="num">总余数</th>
             <th class="num">总数量</th>
           </tr>
@@ -468,7 +473,7 @@ td.num,th.num{text-align:right}
             <th>报工日期</th>
             <th>品名</th>
             <th class="num">总板数</th>
-            <th class="num">每板</th>
+            <th class="num">每板/每斗</th>
             <th class="num">总余数</th>
             <th class="num">总数量</th>
             <th class="num">工价（元）</th>
@@ -504,7 +509,7 @@ td.num,th.num{text-align:right}
             <th>工人</th>
             <th>品名</th>
             <th class="num">板数</th>
-            <th class="num">每板</th>
+            <th class="num">每板/每斗</th>
             <th class="num">余数</th>
             <th class="num">总数量</th>
             <th class="num">工价</th>
@@ -639,7 +644,7 @@ async function syncFromCloud(){
       const { error } = await db.from('price_base').upsert(priceRows);
       if(error) throw error;
     }else if(p.data.length){
-      priceRows = p.data.map(x => ({id: x.id, name: x.name, proc: x.proc, price: Number(x.price) || 0}));
+      priceRows = p.data.map(x => ({id: x.id, name: x.name, proc: x.proc, per: Number(x.per) || 0, price: Number(x.price) || 0}));
       saveStore(PRICE_KEY, priceRows);
     }
 
@@ -923,7 +928,7 @@ function renderReportList(){
     : '<tr><td colspan="12"><div class="empty">没有符合条件的报工单。</div></td></tr>';
 
   document.getElementById('rlHint').textContent = `共 ${rows.length} 条`;
-  rlExportRows = [['报工日期', '生产车间', '工序', '工人', '品名', '板数', '每板', '余数', '总数量', '工价', '金额']]
+  rlExportRows = [['报工日期', '生产车间', '工序', '工人', '品名', '板数', '每板/每斗', '余数', '总数量', '工价', '金额']]
     .concat(rows.map(x => {
       const r = x.r;
       return [r.date, r.dept, r.proc, r.worker, r.name, r.plates, r.per, r.rest, r.total,
@@ -986,13 +991,14 @@ function renderPrice(){
         <td class="num">${i + 1}</td>
         <td>${esc(r.name)}</td>
         <td><span class="tag">${esc(r.proc)}</span></td>
+        <td class="num">${Number(r.per) || 0}</td>
         <td class="num money">${fmtMoney(r.price)}</td>
         <td class="num">
           <button type="button" class="link-btn" onclick="editPrice(${i})">修改</button>
           <button type="button" class="link-btn del" onclick="delPrice(${i})">删除</button>
         </td>
       </tr>`).join('')
-    : '<tr><td colspan="5"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
+    : '<tr><td colspan="6"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
   document.getElementById('f-no').value = editIndex !== null ? editIndex + 1 : priceRows.length + 1;
   document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 序号自动编号`;
@@ -1020,6 +1026,7 @@ function editPrice(i){
   const r = priceRows[i];
   document.getElementById('f-name').value = r.name;
   document.getElementById('f-proc').value = r.proc;
+  document.getElementById('f-per').value = Number(r.per) || 0;
   document.getElementById('f-price').value = Number(r.price).toFixed(2);
   document.getElementById('f-no').value = i + 1;
   setPriceMode(true);
@@ -1030,6 +1037,7 @@ function cancelEdit(){
   editIndex = null;
   document.getElementById('f-name').value = '';
   document.getElementById('f-proc').value = '';
+  document.getElementById('f-per').value = '';
   document.getElementById('f-price').value = '';
   setPriceMode(false);
   renderPrice();
@@ -1039,17 +1047,20 @@ function savePrice(ev){
   ev.preventDefault();
   const name = document.getElementById('f-name').value.trim();
   const proc = document.getElementById('f-proc').value.trim();
+  const perRaw = document.getElementById('f-per').value.trim();
+  const per = Number(perRaw);
   const raw = document.getElementById('f-price').value.trim();
   const price = Number(raw);
 
   if(!name){ toast('请填写品名', 'warn'); return false; }
   if(!proc){ toast('请填写工序', 'warn'); return false; }
+  if(perRaw === '' || !Number.isInteger(per) || per < 0){ toast('请填写正确的每板/每斗（整数）', 'warn'); return false; }
   if(raw === '' || !isFinite(price) || price < 0){ toast('请填写正确的工价', 'warn'); return false; }
 
   const dup = priceRows.some((r, i) => r.name === name && r.proc === proc && i !== editIndex);
   if(dup){ toast('该品名和工序已存在，不能重复添加', 'warn'); return false; }
 
-  const item = {id: editIndex !== null ? priceRows[editIndex].id : uid(), name, proc, price: Math.round(price * 100) / 100};
+  const item = {id: editIndex !== null ? priceRows[editIndex].id : uid(), name, proc, per, price: Math.round(price * 100) / 100};
   if(editIndex !== null) priceRows[editIndex] = item;
   else priceRows.push(item);
 
@@ -1059,6 +1070,7 @@ function savePrice(ev){
   setPriceMode(false);
   document.getElementById('f-name').value = '';
   document.getElementById('f-proc').value = '';
+  document.getElementById('f-per').value = '';
   document.getElementById('f-price').value = '';
   renderPrice();
   document.getElementById('f-name').focus();
@@ -1375,6 +1387,14 @@ function findRate(name, proc){
   return null;
 }
 
+function findPer(name, proc){
+  for(let i = priceRows.length - 1; i >= 0; i--){
+    const p = priceRows[i];
+    if(p.name === name && p.proc === proc) return Number(p.per) || 0;
+  }
+  return null;
+}
+
 function fillReportPrice(){
   const name = document.getElementById('r-name').value;
   const proc = document.getElementById('r-proc').value;
@@ -1382,6 +1402,9 @@ function fillReportPrice(){
   const el = document.getElementById('r-price');
   el.dataset.rate = rate === null ? '' : String(rate);
   el.value = rate === null ? '' : rate.toFixed(2);
+  const perEl = document.getElementById('r-per');
+  const per = findPer(name, proc);
+  perEl.value = per === null ? '' : per;
   calcReport();
 }
 
@@ -1515,7 +1538,7 @@ function renderQuery(){
 
   const html = [];
   let rowCount = 0, grandQty = 0;
-  queryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板', '总余数', '总数量']];
+  queryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板/每斗', '总余数', '总数量']];
   groupList.forEach(g => {
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
     let subQty = 0;
@@ -1624,7 +1647,7 @@ function renderSalary(){
 
   const html = [];
   let rowCount = 0, grandQty = 0, grandAmount = 0;
-  salaryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板', '总余数', '总数量', '工价', '工资']];
+  salaryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板/每斗', '总余数', '总数量', '工价', '工资']];
   groupList.forEach(g => {
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
     let subQty = 0, subAmount = 0;
@@ -1796,8 +1819,8 @@ function reportRecordHtml(dept, worker){
           <input id="r-plates" type="number" min="0" step="1" inputmode="numeric" placeholder="0" oninput="calcReport()">
         </div>
         <div class="field">
-          <label>每板</label>
-          <input id="r-per" type="number" min="0" step="1" inputmode="numeric" placeholder="0" oninput="calcReport()">
+          <label>每板/每斗</label>
+          <input id="r-per" type="number" readonly placeholder="按工价表带出">
         </div>
         <div class="field">
           <label>余数（可为负）</label>
@@ -1812,7 +1835,7 @@ function reportRecordHtml(dept, worker){
           <input id="r-amount" readonly placeholder="0.00">
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">总数量 = 板数 × 每板 + 余数；金额 = 总数量 × 工价</span>
+          <span class="form-tip">总数量 = 板数 × 每板/每斗 + 余数；金额 = 总数量 × 工价</span>
           ${rpEditIndex === null ? '' : '<button type="button" class="btn ghost" onclick="cancelReportEdit()">取消修改</button>'}
           <button type="submit" class="btn primary">${rpEditIndex === null ? '保存报工单' : '保存修改'}</button>
         </div>
@@ -1831,7 +1854,7 @@ function reportRecordHtml(dept, worker){
             <th>品名</th>
             <th>工序</th>
             <th class="num">板数</th>
-            <th class="num">每板</th>
+            <th class="num">每板/每斗</th>
             <th class="num">余数</th>
             <th class="num">总数量</th>
             <th class="num">工价</th>
@@ -1903,7 +1926,7 @@ function saveReport(ev){
   if(!dept || !worker){ toast('请先选择车间和工人', 'warn'); return false; }
   if(!name || !proc){ toast('请选择品名和工序', 'warn'); return false; }
   if(platesRaw === '' || !Number.isInteger(plates) || plates < 0){ toast('板数需录入整数', 'warn'); return false; }
-  if(perRaw === '' || !Number.isInteger(per) || per < 0){ toast('每板需录入整数', 'warn'); return false; }
+  if(perRaw === '' || !Number.isInteger(per) || per < 0){ toast('每板/每斗需录入整数', 'warn'); return false; }
   if(!Number.isInteger(rest)){ toast('余数需录入整数（可为负数）', 'warn'); return false; }
   if(rateRaw === '' || !isFinite(rate)){ toast('该品名工序未找到工价，请先维护工价表', 'warn'); return false; }
 
@@ -2008,7 +2031,7 @@ function undoDelete(){
 
 /* ---------- 初始化 ---------- */
 function reloadData(){
-  priceRows = loadStore(PRICE_KEY).map(r => ({id: r.id || uid(), name: r.name, proc: r.proc, price: Number(r.price) || 0}));
+  priceRows = loadStore(PRICE_KEY).map(r => ({id: r.id || uid(), name: r.name, proc: r.proc, per: Number(r.per) || 0, price: Number(r.price) || 0}));
   workerRows = loadStore(WORKER_KEY).map(r => ({id: r.id || uid(), dept: r.dept, proc: r.proc || '', name: r.name, status: r.status === '离职' ? '离职' : '在职'}));
   reportRows = loadStore(REPORT_KEY).map(r => ({
     id: r.id || uid(),
