@@ -986,9 +986,12 @@ async function deleteSelectedReports(){
 /* ---------- 产品工序工价基础表 ---------- */
 function renderPrice(){
   const tbody = document.getElementById('priceBody');
-  tbody.innerHTML = priceRows.length ? priceRows.map((r, i) => `
+  const sorted = priceRows
+    .map((r, i) => ({r, i}))
+    .sort((a, b) => a.r.name.localeCompare(b.r.name, 'zh-Hans-CN') || a.r.proc.localeCompare(b.r.proc, 'zh-Hans-CN'));
+  tbody.innerHTML = priceRows.length ? sorted.map(({r, i}, n) => `
       <tr>
-        <td class="num">${i + 1}</td>
+        <td class="num">${n + 1}</td>
         <td>${esc(r.name)}</td>
         <td><span class="tag">${esc(r.proc)}</span></td>
         <td class="num">${Number(r.per) || 0}</td>
@@ -1000,7 +1003,9 @@ function renderPrice(){
       </tr>`).join('')
     : '<tr><td colspan="6"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
-  document.getElementById('f-no').value = editIndex !== null ? editIndex + 1 : priceRows.length + 1;
+  document.getElementById('f-no').value = editIndex !== null
+    ? sorted.findIndex(x => x.i === editIndex) + 1
+    : priceRows.length + 1;
   document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 序号自动编号`;
   refreshQueryNames();
   refreshQueryProcs();
