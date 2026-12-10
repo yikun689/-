@@ -124,6 +124,9 @@ tbody tr:hover{background:#fffaf2}
 tbody tr.sum-row td{background:#faf4ea;border-top:1px solid var(--line);font-size:12.5px}
 tbody tr.sum-row:hover td{background:#faf4ea}
 tbody tr.total-row td{background:var(--clay-soft);border-top:1px solid #dcc3b3;font-size:13px;font-weight:700}
+.filter-row th{padding:6px}
+.filter-row select,.filter-row input[type=date]{height:32px;border:1px solid #e3d7c6;border-radius:8px;background:#fff;font:inherit;font-size:12px;color:var(--ink);padding:0 6px;width:100%}
+.filter-row .date-range{display:flex;flex-direction:column;gap:4px}
 td.num,th.num{text-align:right}
 .tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--clay-soft);color:var(--clay-dark)}
 .tag.off{background:#efe6d9;color:#8a7c6d}
@@ -476,6 +479,55 @@ td.num,th.num{text-align:right}
       </table>
     </div>
   </section>
+
+  <!-- 报工单列表 -->
+  <section class="panel" id="panel-reportlist">
+    <h2 class="panel-title">报工单列表</h2>
+    <p class="panel-desc">按表头筛选生产车间、工序、工人、品名及报工日期范围，可勾选多条批量删除。</p>
+
+    <div class="list-head">
+      <h3>报工明细</h3>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="rlHint">共 0 条</span>
+        <button type="button" class="btn primary sm" id="rlDelBtn" onclick="deleteSelectedReports()">删除选中(0)</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:44px"><input type="checkbox" id="rlAll" onclick="toggleAllReports(this.checked)"></th>
+            <th>报工日期</th>
+            <th>生产车间</th>
+            <th>工序</th>
+            <th>工人</th>
+            <th>品名</th>
+            <th class="num">板数</th>
+            <th class="num">每板</th>
+            <th class="num">余数</th>
+            <th class="num">总数量</th>
+            <th class="num">工价</th>
+            <th class="num">金额</th>
+          </tr>
+          <tr class="filter-row">
+            <th></th>
+            <th><div class="date-range"><input type="date" id="rl-from" onchange="renderReportList()"><input type="date" id="rl-to" onchange="renderReportList()"></div></th>
+            <th><select id="rl-dept" onchange="refreshReportListWorkers()"></select></th>
+            <th><select id="rl-proc" onchange="renderReportList()"></select></th>
+            <th><select id="rl-worker" onchange="renderReportList()"></select></th>
+            <th><select id="rl-name" onchange="renderReportList()"></select></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="rlBody"></tbody>
+      </table>
+    </div>
+  </section>
   </section>
 </main>
 
@@ -538,6 +590,8 @@ let rpEditIndex = null;
 let baseKind = null;
 let queryOpen = false;
 let salaryOpen = false;
+let reportListOpen = false;
+let rlSelected = new Set();
 let queryExportRows = [];
 let salaryExportRows = [];
 
@@ -624,6 +678,7 @@ async function syncFromCloud(){
     refreshSalaryFilters();
     refreshQueryProcs();
     refreshQueryWorkers();
+    refreshReportListFilters();
     renderBasePanel();
     renderReportViewPanel();
   }catch(e){
@@ -651,11 +706,12 @@ function updateCount(){
   else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'salary') chip.textContent = `共 ${reportRows.length} 条`;
+  else if(STANDALONE === 'reportlist') chip.textContent = `共 ${reportRows.length} 条`;
   else chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条 · 报工单 ${reportRows.length} 条`;
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','reportlist'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -672,13 +728,16 @@ function setupMode(){
   }else if(STANDALONE === 'salary'){
     document.getElementById('panel-reportview').classList.add('active');
     salaryOpen = true;
+  }else if(STANDALONE === 'reportlist'){
+    document.getElementById('panel-reportview').classList.add('active');
+    reportListOpen = true;
   }else{
     document.getElementById('panel-base').classList.add('active');
     if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept') baseKind = STANDALONE;
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -742,6 +801,11 @@ function reportViewHomeHtml(){
         <span class="nav-sub">按车间 · 工序 · 工人 · 日期范围统计</span>
         <span class="nav-meta">查看报表 ›</span>
       </button>
+      <button type="button" class="nav-card" onclick="openReportListWindow()">
+        <span class="nav-name">报工单列表</span>
+        <span class="nav-sub">表头筛选 · 批量删除报工单</span>
+        <span class="nav-meta">查看列表 ›</span>
+      </button>
     </div>`;
 }
 
@@ -755,15 +819,150 @@ function openSalaryWindow(){
   window.open(base + '?table=salary&_t=' + Date.now(), '_blank', 'width=1120,height=860');
 }
 
+function openReportListWindow(){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=reportlist&_t=' + Date.now(), '_blank', 'width=1120,height=860');
+}
+
 function renderReportViewPanel(){
   const home = document.getElementById('viewHome');
   if(!home) return;
   document.getElementById('panel-query').classList.toggle('active', queryOpen);
   document.getElementById('panel-salary').classList.toggle('active', salaryOpen);
-  const open = queryOpen || salaryOpen;
+  document.getElementById('panel-reportlist').classList.toggle('active', reportListOpen);
+  const open = queryOpen || salaryOpen || reportListOpen;
   home.style.display = open ? 'none' : '';
   if(!open) home.innerHTML = reportViewHomeHtml();
   if(salaryOpen) renderSalary();
+  if(reportListOpen) renderReportList();
+}
+
+/* ---------- 报工单列表 ---------- */
+function refreshReportListFilters(){
+  const dsel = document.getElementById('rl-dept');
+  if(!dsel) return;
+  const curD = dsel.value;
+  dsel.innerHTML = '<option value="">全部车间</option>'
+    + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  if(DEPTS.includes(curD)) dsel.value = curD;
+
+  const psel = document.getElementById('rl-proc');
+  const curP = psel.value;
+  const procs = [...new Set([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)].filter(Boolean))];
+  psel.innerHTML = '<option value="">全部工序</option>'
+    + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  if(procs.includes(curP)) psel.value = curP;
+
+  const nsel = document.getElementById('rl-name');
+  const curN = nsel.value;
+  const names = [...new Set([...priceRows.map(p => p.name), ...reportRows.map(r => r.name)].filter(Boolean))];
+  nsel.innerHTML = '<option value="">全部品名</option>'
+    + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(names.includes(curN)) nsel.value = curN;
+
+  refreshReportListWorkers();
+}
+
+function refreshReportListWorkers(){
+  const dsel = document.getElementById('rl-dept');
+  const wsel = document.getElementById('rl-worker');
+  if(!dsel || !wsel) return;
+  const dept = dsel.value;
+  const cur = wsel.value;
+  const workers = [...new Set(reportRows.filter(r => !dept || r.dept === dept).map(r => r.worker))];
+  wsel.innerHTML = '<option value="">全部工人</option>'
+    + workers.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
+  if(workers.includes(cur)) wsel.value = cur;
+  renderReportList();
+}
+
+function renderReportList(){
+  const tbody = document.getElementById('rlBody');
+  if(!tbody) return;
+  const dept = document.getElementById('rl-dept').value;
+  const proc = document.getElementById('rl-proc').value;
+  const worker = document.getElementById('rl-worker').value;
+  const name = document.getElementById('rl-name').value;
+  const from = document.getElementById('rl-from').value;
+  const to = document.getElementById('rl-to').value;
+
+  const rows = reportRows.map((r, i) => ({r, i})).filter(x => {
+    const r = x.r;
+    if(dept && r.dept !== dept) return false;
+    if(proc && r.proc !== proc) return false;
+    if(worker && r.worker !== worker) return false;
+    if(name && r.name !== name) return false;
+    if(from && r.date < from) return false;
+    if(to && r.date > to) return false;
+    return true;
+  }).sort((a, b) => b.r.date.localeCompare(a.r.date)
+    || a.r.worker.localeCompare(b.r.worker)
+    || a.r.name.localeCompare(b.r.name)
+    || a.r.proc.localeCompare(b.r.proc));
+
+  const visible = new Set(rows.map(x => x.r.id));
+  rlSelected = new Set([...rlSelected].filter(id => visible.has(id)));
+
+  tbody.innerHTML = rows.length ? rows.map(({r}) => `
+      <tr>
+        <td><input type="checkbox" class="rl-check" value="${esc(r.id)}" ${rlSelected.has(r.id) ? 'checked' : ''} onchange="toggleReportSel(this)"></td>
+        <td>${esc(r.date)}</td>
+        <td><span class="tag">${esc(r.dept)}</span></td>
+        <td><span class="tag">${esc(r.proc)}</span></td>
+        <td>${esc(r.worker)}</td>
+        <td>${esc(r.name)}</td>
+        <td class="num">${r.plates}</td>
+        <td class="num">${r.per}</td>
+        <td class="num">${r.rest}</td>
+        <td class="num">${r.total}</td>
+        <td class="num">${Number(r.price).toFixed(2)}</td>
+        <td class="num money">${fmtMoney(r.amount)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="12"><div class="empty">没有符合条件的报工单。</div></td></tr>';
+
+  document.getElementById('rlHint').textContent = `共 ${rows.length} 条`;
+  syncReportListSelection();
+}
+
+function toggleReportSel(cb){
+  if(cb.checked) rlSelected.add(cb.value);
+  else rlSelected.delete(cb.value);
+  syncReportListSelection();
+}
+
+function toggleAllReports(checked){
+  document.querySelectorAll('#rlBody input.rl-check').forEach(cb => {
+    cb.checked = checked;
+    if(checked) rlSelected.add(cb.value);
+    else rlSelected.delete(cb.value);
+  });
+  syncReportListSelection();
+}
+
+function syncReportListSelection(){
+  const btn = document.getElementById('rlDelBtn');
+  if(btn) btn.textContent = `删除选中(${rlSelected.size})`;
+  const all = document.getElementById('rlAll');
+  const boxes = [...document.querySelectorAll('#rlBody input.rl-check')];
+  if(all) all.checked = boxes.length > 0 && boxes.every(cb => cb.checked);
+}
+
+async function deleteSelectedReports(){
+  if(!rlSelected.size){ toast('请先勾选要删除的报工单', 'warn'); return; }
+  if(!await askConfirm(`确定删除选中的 ${rlSelected.size} 条报工单吗？`)) return;
+  const ids = new Set(rlSelected);
+  const removed = reportRows.filter(r => ids.has(r.id));
+  reportRows = reportRows.filter(r => !ids.has(r.id));
+  rlSelected.clear();
+  rpEditIndex = null;
+  saveStore(REPORT_KEY, reportRows);
+  removed.forEach(r => cloudDelete('report', r));
+  renderReportList();
+  renderReportPanel();
+  renderSalary();
+  renderQuery();
+  updateCount();
+  toast(`已删除 ${removed.length} 条报工单`);
 }
 
 /* ---------- 产品工序工价基础表 ---------- */
@@ -1825,6 +2024,7 @@ refreshSalaryFilters();
 refreshQueryNames();
 refreshQueryProcs();
 refreshQueryWorkers();
+refreshReportListFilters();
 setPriceMode(false);
 setWorkerMode(false);
 setupMode();
@@ -1858,6 +2058,7 @@ window.addEventListener('storage', e => {
   renderReportPanel();
   refreshQueryProcs();
   refreshQueryWorkers();
+  refreshReportListFilters();
   refreshSalaryFilters();
 });
 </script>
