@@ -1467,7 +1467,7 @@ function reportWorkerHtml(dept){
 function reportRecordHtml(dept, worker){
   const recs = reportRows.map((r, i) => ({r, i}))
     .filter(x => x.r.dept === dept && x.r.worker === worker)
-    .sort((a, b) => b.r.date.localeCompare(a.r.date));
+    .sort((a, b) => a.r.name.localeCompare(b.r.name) || b.r.date.localeCompare(a.r.date));
   return `
     <h2 class="panel-title">${esc(worker)} · 报工单</h2>
     <p class="panel-desc">${esc(dept)} · 共 ${recs.length} 条报工单</p>
