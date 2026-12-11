@@ -1562,42 +1562,39 @@ async function delDept(i){
 function renderProc(){
   const tbody = document.getElementById('procBody');
   if(!tbody) return;
-  if(!procRows.length){
-    tbody.innerHTML = `<tr><td colspan="3" class="empty">暂无数据，可在上方新增工序</td></tr>`;
-  } else {
-    tbody.innerHTML = procRows.map((r, i) => `
+  tbody.innerHTML = procRows.length ? procRows.map((r, i) => `
       <tr>
-        <td>${i + 1}</td>
-        <td>${esc(r.name)}</td>
-        <td class="actions">
-          <button type="button" class="btn mini" onclick="editProc(${i})">编辑</button>
-          <button type="button" class="btn danger mini" onclick="delProc(${i})">删除</button>
+        <td class="num">${i + 1}</td>
+        <td><span class="tag">${esc(r.name)}</span></td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="editProc(${i})">修改</button>
+          <button type="button" class="link-btn del" onclick="delProc(${i})">删除</button>
         </td>
-      </tr>`).join('');
-  }
-  const hint = document.getElementById('procHint');
-  if(hint) hint.textContent = `共 ${procRows.length} 条 · 各表单工序字段统一引用此表`;
-  const no = document.getElementById('proc-no');
-  if(no) no.value = procEditIndex !== null ? procEditIndex + 1 : (procRows.length + 1);
+      </tr>`).join('')
+    : '<tr><td colspan="3"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
+
+  document.getElementById('proc-no').value = procEditIndex !== null ? procEditIndex + 1 : procRows.length + 1;
+  document.getElementById('procHint').textContent = `共 ${procRows.length} 条 · 序号自动编号`;
+  refreshWorkerProcOptions();
+  refreshPriceProcOptions();
+  refreshQueryProcs();
+  refreshSalaryFilters();
+  refreshReportListFilters();
   refreshBaseHome();
   updateCount();
 }
 
 function setProcMode(editing){
-  const t = document.getElementById('procFormTitle');
-  if(t) t.innerHTML = editing ? '编辑记录<span>修改后将同步到云端</span>' : '新增记录<span>同一工序不可重复</span>';
-  const sub = document.getElementById('procSubmitBtn');
-  if(sub) sub.textContent = editing ? '保存修改' : '保存记录';
-  const can = document.getElementById('procCancelBtn');
-  if(can) can.style.display = editing ? '' : 'none';
-  const no = document.getElementById('proc-no');
-  if(no) no.value = editing && procEditIndex !== null ? procEditIndex + 1 : (procRows.length + 1);
+  document.getElementById('procFormTitle').firstChild.textContent = editing ? '修改记录' : '新增记录';
+  document.getElementById('procSubmitBtn').textContent = editing ? '保存修改' : '保存记录';
+  document.getElementById('procCancelBtn').style.display = editing ? '' : 'none';
 }
 
 function editProc(i){
   procEditIndex = i;
   const r = procRows[i];
   document.getElementById('proc-name').value = r.name;
+  document.getElementById('proc-no').value = i + 1;
   setProcMode(true);
   document.getElementById('proc-name').focus();
 }
@@ -1606,6 +1603,7 @@ function cancelProcEdit(){
   procEditIndex = null;
   document.getElementById('proc-name').value = '';
   setProcMode(false);
+  renderProc();
 }
 
 function syncProcRename(oldName, newName){
@@ -1621,9 +1619,9 @@ function syncProcRename(oldName, newName){
 function saveProc(e){
   e.preventDefault();
   const name = document.getElementById('proc-name').value.trim();
-  if(!name){ showToast('工序不能为空'); return false; }
+  if(!name){ toast('请填写工序', 'warn'); return false; }
   const dup = procRows.some((r, i) => r.name === name && i !== procEditIndex);
-  if(dup){ showToast('该工序已存在'); return false; }
+  if(dup){ toast('该工序已存在，不能重复添加', 'warn'); return false; }
   if(procEditIndex !== null){
     const oldName = procRows[procEditIndex].name;
     procRows[procEditIndex].name = name;
@@ -1633,44 +1631,34 @@ function saveProc(e){
     renderProc();
     renderPrice();
     renderWorker();
-    refreshSalaryFilters();
-    refreshReportListFilters();
     renderReportList();
     renderProductCheck();
-    showToast('记录已保存');
   } else {
     procRows.push({id: uid(), name});
     saveStore(PROC_KEY, procRows);
     cloudUpsert('proc', procRows[procRows.length - 1]);
     renderProc();
-    refreshWorkerProcOptions();
-    refreshPriceProcOptions();
-    refreshQueryProcs();
-    refreshSalaryFilters();
-    refreshReportListFilters();
-    showToast('记录已保存');
   }
   procEditIndex = null;
   document.getElementById('proc-name').value = '';
   setProcMode(false);
+  document.getElementById('proc-name').focus();
+  toast('记录已保存');
   return false;
 }
 
-function delProc(i){
-  const item = procRows[i];
-  if(!confirm(`确定删除工序「${item.name}」？已引用该工序的报工/工价/工人数据不会被删除。`)) return;
-  procRows.splice(i, 1);
-  if(procEditIndex === i) procEditIndex = null;
-  else if(procEditIndex > i) procEditIndex--;
+async function delProc(i){
+  const target = procRows[i];
+  if(!target) return;
+  if(!await askConfirm(`确定删除工序「${target.name}」吗？`)) return;
+  const [item] = procRows.splice(i, 1);
+  if(procEditIndex !== null){
+    if(procEditIndex === i) cancelProcEdit();
+    else if(procEditIndex > i) procEditIndex--;
+  }
   saveStore(PROC_KEY, procRows);
-  cloudDelete('proc', item);
   renderProc();
-  refreshWorkerProcOptions();
-  refreshPriceProcOptions();
-  refreshQueryProcs();
-  refreshSalaryFilters();
-  refreshReportListFilters();
-  renderProductCheck();
+  cloudDelete('proc', item);
   toast('已删除该条记录', null, {kind:'proc', index:i, item});
 }
 
