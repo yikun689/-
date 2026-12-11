@@ -1031,6 +1031,28 @@ function deptOrder(name){
   return j >= 0 ? j : 1e9;
 }
 
+// 产量汇总表 / 工资表：按 车间ord → 工序ord → 工人姓名 → 品名 排序
+// 未在基础表登记的历史车间/工序排到末尾（Infinity 兜底），保证旧数据不丢失
+function makeReportGroupCompare(){
+  const deptOrd = {};
+  [...deptRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach((d, i) => { if(d.name) deptOrd[d.name] = i; });
+  const procOrd = {};
+  [...procRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach((p, i) => { if(p.name) procOrd[p.name] = i; });
+  return (a, b) => {
+    const da = a.dept in deptOrd ? deptOrd[a.dept] : Infinity;
+    const db = b.dept in deptOrd ? deptOrd[b.dept] : Infinity;
+    if(da !== db) return da - db;
+    const pa = a.proc in procOrd ? procOrd[a.proc] : Infinity;
+    const pb = b.proc in procOrd ? procOrd[b.proc] : Infinity;
+    if(pa !== pb) return pa - pb;
+    const w = (a.worker || '').localeCompare(b.worker || '');
+    if(w) return w;
+    return (a.name || '').localeCompare(b.name || '');
+  };
+}
+
 function renderReportList(){
   const tbody = document.getElementById('rlBody');
   if(!tbody) return;
@@ -2071,9 +2093,7 @@ function renderQuery(){
     d.total += Number(r.total) || 0;
   });
 
-  const groupList = Object.keys(groups).map(k => groups[k]).sort((a, b) =>
-    a.worker.localeCompare(b.worker) || a.dept.localeCompare(b.dept)
-    || a.proc.localeCompare(b.proc) || a.name.localeCompare(b.name));
+  const groupList = Object.keys(groups).map(k => groups[k]).sort(makeReportGroupCompare());
 
   const html = [];
   let rowCount = 0, grandQty = 0;
@@ -2180,9 +2200,7 @@ function renderSalary(){
     d.amount += Number(r.amount) || 0;
   });
 
-  const groupList = Object.keys(groups).map(k => groups[k]).sort((a, b) =>
-    a.worker.localeCompare(b.worker) || a.dept.localeCompare(b.dept)
-    || a.proc.localeCompare(b.proc) || a.name.localeCompare(b.name));
+  const groupList = Object.keys(groups).map(k => groups[k]).sort(makeReportGroupCompare());
 
   const html = [];
   let rowCount = 0, grandQty = 0, grandAmount = 0;
