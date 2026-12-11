@@ -316,7 +316,10 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
 
     <div class="list-head">
       <h3>车间工人基础表</h3>
-      <span id="workerHint">共 0 条</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="workerHint">共 0 条</span>
+        <button type="button" class="btn ghost sm" onclick="exportWorker()">导出数据</button>
+      </div>
     </div>
     <div class="table-wrap">
       <table>
@@ -1707,6 +1710,16 @@ async function delWorker(i){
   renderReportPanel();
   cloudDelete('worker', item);
   toast('已删除该条记录', null, {kind:'worker', index:i, item});
+}
+
+function exportWorker(){
+  if(!workerRows.length){ toast('当前没有可导出的数据', 'warn'); return; }
+  sortWorkerRows();
+  const rows = [['序号','生产车间','工序','工人','是否离职']];
+  workerRows.forEach((r, i) => {
+    rows.push([i + 1, r.dept ?? '', r.proc ?? '', r.name ?? '', r.status === '离职' ? '离职' : '在职']);
+  });
+  downloadCSV('车间工人基础表_' + todayStr().replace(/-/g, '') + '.csv', rows);
 }
 
 /* ---------- 生产车间基础表 ---------- */
