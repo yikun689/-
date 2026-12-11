@@ -690,6 +690,7 @@ let editIndex = null;
 let workerEditIndex = null;
 let deptEditIndex = null;
 let procEditIndex = null;
+let workerHasCloudOrd = false; // 云端 worker_base 是否已存在 ord 列（不存在则降级：本地排序、写云端时剥离 ord）
 let rpDept = null;
 let rpWorker = null;
 let rpEditIndex = null;
@@ -730,6 +731,28 @@ async function cloudDelete(kind, row){
   if(error) toast('云端删除失败：' + error.message, 'warn');
 }
 
+// 写 worker 到云端前，若云端尚无 ord 列则剥离 ord，避免 PGRST204 报错（用户在 Supabase 执行加列 SQL 后自动启用）
+function workerCloudRow(r){
+  if(workerHasCloudOrd) return r;
+  const {ord, ...rest} = r;
+  return rest;
+}
+function syncWorkerCloud(){
+  if(!db) return;
+  workerRows.forEach(r => cloudUpsert('worker', workerCloudRow(r)));
+}
+// 探测云端 worker_base 是否已有 ord 列；有则回写本地序号，使拖拽顺序跨设备持久化
+async function probeWorkerCloudOrd(){
+  if(!db || workerHasCloudOrd) return;
+  try{
+    const { error } = await db.from('worker_base').select('ord').limit(1);
+    if(!error){
+      workerHasCloudOrd = true;
+      if(workerRows.length) syncWorkerCloud();
+    }
+  }catch(e){}
+}
+
 async function syncFromCloud(){
   if(!db) return;
   try{
@@ -753,10 +776,11 @@ async function syncFromCloud(){
     }
 
     if(!w.data.length && workerRows.length){
-      const { error } = await db.from('worker_base').upsert(workerRows);
+      const { error } = await db.from('worker_base').upsert(workerRows.map(workerCloudRow));
       if(error) throw error;
     }else if(w.data.length){
-      workerRows = w.data.map(x => ({id: x.id, dept: x.dept, proc: x.proc || '', name: x.name, status: x.status === '离职' ? '离职' : '在职'}));
+      workerRows = w.data.map(x => ({id: x.id, dept: x.dept, proc: x.proc || '', name: x.name, status: x.status === '离职' ? '离职' : '在职', ord: workerHasCloudOrd ? (Number(x.ord) || 0) : 0}));
+      normalizeWorkerOrder();
       saveStore(WORKER_KEY, workerRows);
     }
 
@@ -1243,6 +1267,36 @@ function sortDeptRows(){
   deptRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
 }
 
+/* ---------- 车间工人基础表：按 车间序号 → 工序序号 → 姓名 排序/分组 ---------- */
+function workerDeptProcMaps(){
+  const deptOrd = {};
+  [...deptRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach((d, i) => { if(d.name) deptOrd[d.name] = i; });
+  const procOrd = {};
+  [...procRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach((p, i) => { if(p.name) procOrd[p.name] = i; });
+  return {deptOrd, procOrd};
+}
+function workerGroupCmp(a, b){
+  const {deptOrd, procOrd} = workerDeptProcMaps();
+  const da = a.dept in deptOrd ? deptOrd[a.dept] : 1e9;
+  const db2 = b.dept in deptOrd ? deptOrd[b.dept] : 1e9;
+  if(da !== db2) return da - db2;
+  const pa = a.proc in procOrd ? procOrd[a.proc] : 1e9;
+  const pb = b.proc in procOrd ? procOrd[b.proc] : 1e9;
+  if(pa !== pb) return pa - pb;
+  return (a.name || '').localeCompare(b.name || '', 'zh-Hans-CN');
+}
+function normalizeWorkerOrder(){
+  const has = workerRows.filter(r => Number(r.ord) > 0).sort((a, b) => Number(a.ord) - Number(b.ord));
+  const miss = workerRows.filter(r => !(Number(r.ord) > 0)).sort(workerGroupCmp);
+  workerRows = [...has, ...miss];
+  workerRows.forEach((r, i) => { r.ord = i + 1; });
+}
+function sortWorkerRows(){
+  workerRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
+}
+
 /* ---------- 通用：表格行拖拽排序（事件委托，绑到 tbody 一次，适用于工序/工价等基础表） ---------- */
 function setupRowDnD(tbodyId, getRows, storeKey, cloudKey, sortFn, onBeforeMove, onAfter){
   const tbody = document.getElementById(tbodyId);
@@ -1474,8 +1528,9 @@ function refreshWorkerDeptOptions(keep){
 
 function renderWorker(){
   const tbody = document.getElementById('workerBody');
+  sortWorkerRows();
   tbody.innerHTML = workerRows.length ? workerRows.map((r, i) => `
-      <tr>
+      <tr draggable="true" data-id="${esc(r.id)}">
         <td class="num">${i + 1}</td>
         <td><span class="tag">${esc(r.dept)}</span></td>
         <td>${esc(r.proc || '')}</td>
@@ -1489,7 +1544,7 @@ function renderWorker(){
     : '<tr><td colspan="6"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
   document.getElementById('w-no').value = workerEditIndex !== null ? workerEditIndex + 1 : workerRows.length + 1;
-  document.getElementById('workerHint').textContent = `共 ${workerRows.length} 条 · 序号自动编号`;
+  document.getElementById('workerHint').textContent = `共 ${workerRows.length} 条 · 拖拽调整顺序，新增按车间+工序排列`;
   refreshBaseHome();
   updateCount();
 }
@@ -1536,11 +1591,23 @@ function saveWorker(ev){
   if(dup){ toast('该车间该工序下已存在同名工人', 'warn'); return false; }
 
   const item = {id: workerEditIndex !== null ? workerRows[workerEditIndex].id : uid(), dept, proc, name, status};
-  if(workerEditIndex !== null) workerRows[workerEditIndex] = item;
-  else workerRows.push(item);
-
-  saveStore(WORKER_KEY, workerRows);
-  cloudUpsert('worker', item);
+  if(workerEditIndex !== null){
+    item.ord = workerRows[workerEditIndex].ord;
+    workerRows[workerEditIndex] = item;
+    saveStore(WORKER_KEY, workerRows);
+    cloudUpsert('worker', workerCloudRow(item));
+  } else {
+    // 新增：按 车间序号 → 工序序号 → 姓名 自动插入到对应分组位置，再重编 ord
+    sortWorkerRows();
+    let insertAt = workerRows.length;
+    for(let i = 0; i < workerRows.length; i++){
+      if(workerGroupCmp(item, workerRows[i]) < 0){ insertAt = i; break; }
+    }
+    workerRows.splice(insertAt, 0, item);
+    workerRows.forEach((r, i) => { r.ord = i + 1; });
+    saveStore(WORKER_KEY, workerRows);
+    syncWorkerCloud();
+  }
   workerEditIndex = null;
   setWorkerMode(false);
   document.getElementById('w-proc').value = '';
@@ -1711,7 +1778,7 @@ function cancelProcEdit(){
 function syncProcRename(oldName, newName){
   if(!oldName || oldName === newName) return;
   priceRows.filter(p => p.proc === oldName).forEach(p => { p.proc = newName; cloudUpsert('price', p); });
-  workerRows.filter(w => w.proc === oldName).forEach(w => { w.proc = newName; cloudUpsert('worker', w); });
+  workerRows.filter(w => w.proc === oldName).forEach(w => { w.proc = newName; cloudUpsert('worker', workerCloudRow(w)); });
   reportRows.filter(r => r.proc === oldName).forEach(r => { r.proc = newName; cloudUpsert('report', r); });
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
@@ -2574,7 +2641,7 @@ function undoDelete(){
   }else if(kind === 'worker'){
     workerRows.splice(index, 0, item);
     saveStore(WORKER_KEY, workerRows);
-    cloudUpsert('worker', item);
+    cloudUpsert('worker', workerCloudRow(item));
     renderWorker();
     rebuildDepts();
     renderReportPanel();
@@ -2608,7 +2675,7 @@ function undoDelete(){
 function reloadData(){
   priceRows = loadStore(PRICE_KEY).map(r => ({id: r.id || uid(), name: r.name, proc: r.proc, per: Number(r.per) || 0, price: Number(r.price) || 0, ord: Number(r.ord) || 0}));
   normalizePriceOrder();
-  workerRows = loadStore(WORKER_KEY).map(r => ({id: r.id || uid(), dept: r.dept, proc: r.proc || '', name: r.name, status: r.status === '离职' ? '离职' : '在职'}));
+  workerRows = loadStore(WORKER_KEY).map(r => ({id: r.id || uid(), dept: r.dept, proc: r.proc || '', name: r.name, status: r.status === '离职' ? '离职' : '在职', ord: Number(r.ord) || 0}));
   reportRows = loadStore(REPORT_KEY).map(r => ({
     id: r.id || uid(),
     date: r.date, dept: r.dept, worker: r.worker, name: r.name, proc: r.proc,
@@ -2625,6 +2692,7 @@ function reloadData(){
     });
   }
   normalizeProcOrder();
+  normalizeWorkerOrder();
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
@@ -2654,6 +2722,9 @@ setupRowDnD('priceBody', () => priceRows, PRICE_KEY, 'price', sortPriceRows,
 setupRowDnD('deptBody', () => deptRows, DEPT_KEY, 'dept', sortDeptRows,
   () => { if(deptEditIndex !== null) cancelDeptEdit(); },
   () => { renderDept(); rebuildDepts(); renderReportPanel(); });
+setupRowDnD('workerBody', () => workerRows, WORKER_KEY, null, sortWorkerRows,
+  () => { if(workerEditIndex !== null) cancelWorkerEdit(); },
+  () => { renderWorker(); refreshQueryWorkers(); refreshSalaryFilters(); renderReportPanel(); syncWorkerCloud(); });
 document.getElementById('q-from').value = monthStartStr();
 document.getElementById('q-to').value = todayStr();
 document.getElementById('s-from').value = monthStartStr();
@@ -2674,6 +2745,8 @@ renderReportViewPanel();
 
 /* 已配置 Supabase 时：拉取云端数据，并把本地已有数据回传 */
 syncFromCloud();
+/* 探测云端 worker_base 是否已加 ord 列；有则启用云端序号同步（用户执行加列 SQL 后自动生效） */
+if(db) probeWorkerCloudOrd();
 
 /* 云端数据变动时自动刷新当前窗口（跨设备同步） */
 if(db){
