@@ -1088,13 +1088,13 @@ async function applyRenameName(){
   let refreshed = 0;
   updated.forEach(r => {
     r.name = newName;
-    const newPer = findPer(newName, r.proc);
-    const newRate = findRate(newName, r.proc);
-    if(newPer !== null && newRate !== null){
-      r.per = newPer;
-      r.price = newRate;
-      r.total = (Number(r.plates) || 0) * newPer + (Number(r.rest) || 0);
-      r.amount = Math.round(r.total * newRate * 100) / 100;
+    const entry = findPriceEntry(newName, r.proc);
+    if(entry){
+      r.proc = entry.proc;
+      r.per = entry.per;
+      r.price = entry.price;
+      r.total = (Number(r.plates) || 0) * entry.per + (Number(r.rest) || 0);
+      r.amount = Math.round(r.total * entry.price * 100) / 100;
       refreshed++;
     }
     cloudUpsert('report', r);
@@ -1110,7 +1110,7 @@ async function applyRenameName(){
   if(document.getElementById('pcTable')) renderProductCheck();
   updateCount();
   toast(`已将 ${updated.length} 条报工单的品名改为「${newName}」`
-    + (refreshed ? `，其中 ${refreshed} 条的每板/总数量/工价/金额已按工价表更新` : ''));
+    + (refreshed ? `，其中 ${refreshed} 条的每板/总数量/工价/金额已按工价表更新（工序可能同步调整）` : ''));
 }
 
 /* ---------- 产品工序工价基础表 ---------- */
@@ -1526,6 +1526,27 @@ function findPer(name, proc){
   for(let i = priceRows.length - 1; i >= 0; i--){
     const p = priceRows[i];
     if(p.name === name && p.proc === proc) return Number(p.per) || 0;
+  }
+  return null;
+}
+
+function normProc(s){
+  return (s || '').toString().replace(/自动/g, '').replace(/[➕+\s]/g, '');
+}
+
+function findPriceEntry(name, proc){
+  for(let i = priceRows.length - 1; i >= 0; i--){
+    const p = priceRows[i];
+    if(p.name === name && p.proc === proc) return {per: Number(p.per) || 0, price: Number(p.price), proc: p.proc};
+  }
+  const np = normProc(proc);
+  for(let i = priceRows.length - 1; i >= 0; i--){
+    const p = priceRows[i];
+    if(p.name === name && normProc(p.proc) === np) return {per: Number(p.per) || 0, price: Number(p.price), proc: p.proc};
+  }
+  for(let i = 0; i < priceRows.length; i++){
+    const p = priceRows[i];
+    if(p.name === name) return {per: Number(p.per) || 0, price: Number(p.price), proc: p.proc};
   }
   return null;
 }
