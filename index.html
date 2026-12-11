@@ -1077,7 +1077,17 @@ async function applyRenameName(){
   if(!await askConfirm(`确定将选中的 ${n} 条报工单的品名改为「${newName}」吗？`, '确定修改')) return;
   const ids = new Set(rlSelected);
   const updated = reportRows.filter(r => ids.has(r.id));
-  updated.forEach(r => { r.name = newName; cloudUpsert('report', r); });
+  let perUpdated = 0;
+  updated.forEach(r => {
+    r.name = newName;
+    const newPer = findPer(newName, r.proc);
+    if(newPer !== null){
+      r.per = newPer;
+      r.total = (Number(r.plates) || 0) * newPer + (Number(r.rest) || 0);
+      perUpdated++;
+    }
+    cloudUpsert('report', r);
+  });
   saveStore(REPORT_KEY, reportRows);
   refreshReportListFilters();
   refreshQueryNames();
@@ -1088,7 +1098,8 @@ async function applyRenameName(){
   renderQuery();
   if(document.getElementById('pcTable')) renderProductCheck();
   updateCount();
-  toast(`已将 ${updated.length} 条报工单的品名改为「${newName}」`);
+  toast(`已将 ${updated.length} 条报工单的品名改为「${newName}」`
+    + (perUpdated ? `，其中 ${perUpdated} 条的每板/总数量已按工价表更新` : ''));
 }
 
 /* ---------- 产品工序工价基础表 ---------- */
