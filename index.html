@@ -1688,8 +1688,16 @@ function renderProductCheck(){
 
   // 列：取日期范围内出现过的工序（不受品名筛选影响，保证列稳定）
   const inRange = reportRows.filter(r => (!from || r.date >= from) && (!to || r.date <= to));
+  // 工序默认按工价基础表中的序号(ord)排列：取该工序在基础表中首次出现的 ord
+  const procOrd = {};
+  [...priceRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach(p => { if(p.proc && !(p.proc in procOrd)) procOrd[p.proc] = Number(p.ord) || 0; });
   const procs = [...new Set(inRange.map(r => r.proc).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+    .sort((a, b) => {
+      const oa = (a in procOrd) ? procOrd[a] : Infinity;
+      const ob = (b in procOrd) ? procOrd[b] : Infinity;
+      return oa !== ob ? oa - ob : a.localeCompare(b, 'zh-Hans-CN');
+    });
 
   // 行：再按品名筛选
   const filtered = inRange.filter(r => !name || r.name === name);
