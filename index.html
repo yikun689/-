@@ -357,7 +357,7 @@ td.num,th.num{text-align:right}
   <!-- 工序基础表 -->
   <section class="panel" id="panel-proc">
     <h2 class="panel-title">工序基础表</h2>
-    <p class="panel-desc">登记生产中涉及的工序，系统内所有工序字段均从此表选择。</p>
+    <p class="panel-desc">登记生产中涉及的工序</p>
 
     <div class="form-card">
       <h3 id="procFormTitle">新增记录<span>同一工序不可重复</span></h3>
@@ -734,7 +734,7 @@ async function syncFromCloud(){
       db.from('worker_base').select('*').order('id'),
       db.from('report').select('*').order('date', {ascending: false}),
       db.from('dept_base').select('*').order('id'),
-      db.from('proc_base').select('*').order('id')
+      db.from('proc_base').select('*').order('ord')
     ]);
     const err = p.error || w.error || r.error;
     if(err) throw err;
@@ -782,7 +782,8 @@ async function syncFromCloud(){
       if(!pr.data.length && procRows.length){
         await db.from('proc_base').upsert(procRows);
       }else if(pr.data.length){
-        procRows = pr.data.map(x => ({id: x.id, name: x.name}));
+        procRows = pr.data.map(x => ({id: x.id, name: x.name, ord: Number(x.ord) || 0}));
+        normalizeProcOrder();
         saveStore(PROC_KEY, procRows);
       }
     }
@@ -1191,6 +1192,30 @@ function sortPriceRows(){
   priceRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
 }
 
+function normalizeProcOrder(){
+  const has = procRows.filter(r => Number(r.ord) > 0).sort((a, b) => Number(a.ord) - Number(b.ord));
+  const miss = procRows.filter(r => !(Number(r.ord) > 0))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+  procRows = [...has, ...miss];
+  procRows.forEach((r, i) => { r.ord = i + 1; });
+}
+
+function sortProcRows(){
+  procRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
+}
+
+function moveProc(n, dir){
+  sortProcRows();
+  const a = procRows[n], b = procRows[n + dir];
+  if(!a || !b) return;
+  const tmp = a.ord; a.ord = b.ord; b.ord = tmp;
+  sortProcRows();
+  saveStore(PROC_KEY, procRows);
+  cloudUpsert('proc', a);
+  cloudUpsert('proc', b);
+  renderProc();
+}
+
 function movePrice(n, dir){
   sortPriceRows();
   const a = priceRows[n], b = priceRows[n + dir];
@@ -1335,10 +1360,17 @@ async function delPrice(i){
 }
 
 /* ---------- 车间工人基础表 ---------- */
-// 工序下拉选项：以工序基础表为主，合并传入的历史值（保证旧数据仍可选），按名称排序
+// 工序下拉选项：以工序基础表为主，合并传入的历史值（保证旧数据仍可选），按工序基础表序号(ord)排序
 function procList(extras){
+  const ordMap = {};
+  [...procRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach((p, i) => { if(p.name && !(p.name in ordMap)) ordMap[p.name] = i; });
   return [...new Set([...procRows.map(p => p.name), ...(extras || [])].filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+    .sort((a, b) => {
+      const ia = a in ordMap ? ordMap[a] : Infinity;
+      const ib = b in ordMap ? ordMap[b] : Infinity;
+      return ia !== ib ? ia - ib : a.localeCompare(b, 'zh-Hans-CN');
+    });
 }
 
 function refreshPriceProcOptions(keep){
@@ -1562,19 +1594,25 @@ async function delDept(i){
 function renderProc(){
   const tbody = document.getElementById('procBody');
   if(!tbody) return;
-  tbody.innerHTML = procRows.length ? procRows.map((r, i) => `
+  sortProcRows();
+  tbody.innerHTML = procRows.length ? procRows.map((r, i) => {
+    const isFirst = i === 0, isLast = i === procRows.length - 1;
+    return `
       <tr>
         <td class="num">${i + 1}</td>
         <td><span class="tag">${esc(r.name)}</span></td>
         <td class="num">
+          <button type="button" class="link-btn" title="上移" ${isFirst ? 'disabled style="opacity:.35;cursor:default"' : ''} onclick="${isFirst ? '' : `moveProc(${i}, -1)`}">上移</button>
+          <button type="button" class="link-btn" title="下移" ${isLast ? 'disabled style="opacity:.35;cursor:default"' : ''} onclick="${isLast ? '' : `moveProc(${i}, 1)`}">下移</button>
           <button type="button" class="link-btn" onclick="editProc(${i})">修改</button>
           <button type="button" class="link-btn del" onclick="delProc(${i})">删除</button>
         </td>
-      </tr>`).join('')
+      </tr>`;
+  }).join('')
     : '<tr><td colspan="3"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
   document.getElementById('proc-no').value = procEditIndex !== null ? procEditIndex + 1 : procRows.length + 1;
-  document.getElementById('procHint').textContent = `共 ${procRows.length} 条 · 序号自动编号`;
+  document.getElementById('procHint').textContent = `共 ${procRows.length} 条 · 可上下移动调整顺序`;
   refreshWorkerProcOptions();
   refreshPriceProcOptions();
   refreshQueryProcs();
@@ -1634,7 +1672,8 @@ function saveProc(e){
     renderReportList();
     renderProductCheck();
   } else {
-    procRows.push({id: uid(), name});
+    sortProcRows();
+    procRows.push({id: uid(), name, ord: procRows.length + 1});
     saveStore(PROC_KEY, procRows);
     cloudUpsert('proc', procRows[procRows.length - 1]);
     renderProc();
@@ -1874,10 +1913,10 @@ function renderProductCheck(){
 
   // 列：取日期范围内出现过的工序（不受品名筛选影响，保证列稳定）
   const inRange = reportRows.filter(r => (!from || r.date >= from) && (!to || r.date <= to));
-  // 工序默认按工价基础表中的序号(ord)排列：取该工序在基础表中首次出现的 ord
+  // 工序按工序基础表中的序号(ord)排列
   const procOrd = {};
-  [...priceRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
-    .forEach(p => { if(p.proc && !(p.proc in procOrd)) procOrd[p.proc] = Number(p.ord) || 0; });
+  [...procRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach(p => { if(p.name && !(p.name in procOrd)) procOrd[p.name] = Number(p.ord) || 0; });
   const procs = [...new Set(inRange.map(r => r.proc).filter(Boolean))]
     .sort((a, b) => {
       const oa = (a in procOrd) ? procOrd[a] : Infinity;
@@ -2510,13 +2549,14 @@ function reloadData(){
     total: Number(r.total) || 0, price: Number(r.price) || 0, amount: Number(r.amount) || 0
   }));
   deptRows = loadStore(DEPT_KEY).map(r => ({id: r.id || uid(), name: r.name}));
-  procRows = loadStore(PROC_KEY).map(r => ({id: r.id || uid(), name: r.name}));
+  procRows = loadStore(PROC_KEY).map(r => ({id: r.id || uid(), name: r.name, ord: Number(r.ord) || 0}));
   if(!procRows.length){
     const seen = new Set();
     [...priceRows.map(p => p.proc), ...workerRows.map(w => w.proc)].forEach(n => {
       if(n && !seen.has(n)){ seen.add(n); procRows.push({id: uid(), name: n}); }
     });
   }
+  normalizeProcOrder();
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
