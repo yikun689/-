@@ -96,6 +96,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .form-grid.report{grid-template-columns:repeat(4,minmax(0,1fr))}
 .form-grid.query{grid-template-columns:repeat(5,minmax(0,1fr))}
 .form-grid.query6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.form-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field label{font-size:11.5px;color:var(--muted);font-weight:600}
 .field input,.field select{height:42px;border:1px solid #e3d7c6;border-radius:11px;background:#fff;padding:0 12px;
@@ -534,6 +535,41 @@ td.num,th.num{text-align:right}
       </table>
     </div>
   </section>
+
+  <!-- 产品数量核对表 -->
+  <section class="panel" id="panel-prodcheck">
+    <h2 class="panel-title">产品数量核对表</h2>
+    <p class="panel-desc">按报工日期范围与品名筛选，结果以「品名」为行、「工序」为列，汇总每道工序的总数量。</p>
+
+    <div class="form-card">
+      <h3>筛选条件<span>选择后结果即时更新</span></h3>
+      <div class="form-grid three">
+        <div class="field">
+          <label>开始日期</label>
+          <input id="pc-from" type="date" onchange="renderProductCheck()">
+        </div>
+        <div class="field">
+          <label>结束日期</label>
+          <input id="pc-to" type="date" onchange="renderProductCheck()">
+        </div>
+        <div class="field">
+          <label>品名</label>
+          <select id="pc-name" onchange="renderProductCheck()"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="list-head">
+      <h3>核对结果</h3>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="pcHint">共 0 个品名</span>
+        <button type="button" class="btn ghost sm" onclick="exportProductCheck()">导出数据</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="pcTable"></table>
+    </div>
+  </section>
   </section>
 </main>
 
@@ -597,6 +633,8 @@ let baseKind = null;
 let queryOpen = false;
 let salaryOpen = false;
 let reportListOpen = false;
+let prodcheckOpen = false;
+let prodcheckExportRows = [];
 let rlSelected = new Set();
 let rlExportRows = [];
 let queryExportRows = [];
@@ -686,6 +724,7 @@ async function syncFromCloud(){
     refreshQueryProcs();
     refreshQueryWorkers();
     refreshReportListFilters();
+    refreshProductCheckNames();
     renderBasePanel();
     renderReportViewPanel();
   }catch(e){
@@ -714,11 +753,12 @@ function updateCount(){
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'salary') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'reportlist') chip.textContent = `共 ${reportRows.length} 条`;
+  else if(STANDALONE === 'prodcheck') chip.textContent = `共 ${reportRows.length} 条`;
   else chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条 · 报工单 ${reportRows.length} 条`;
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','reportlist'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','reportlist','prodcheck'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -738,13 +778,16 @@ function setupMode(){
   }else if(STANDALONE === 'reportlist'){
     document.getElementById('panel-reportview').classList.add('active');
     reportListOpen = true;
+  }else if(STANDALONE === 'prodcheck'){
+    document.getElementById('panel-reportview').classList.add('active');
+    prodcheckOpen = true;
   }else{
     document.getElementById('panel-base').classList.add('active');
     if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept') baseKind = STANDALONE;
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -813,6 +856,11 @@ function reportViewHomeHtml(){
         <span class="nav-sub">表头筛选 · 批量删除报工单</span>
         <span class="nav-meta">查看列表 ›</span>
       </button>
+      <button type="button" class="nav-card" onclick="openProductCheckWindow()">
+        <span class="nav-name">产品数量核对表</span>
+        <span class="nav-sub">行按品名 · 列按工序汇总数量</span>
+        <span class="nav-meta">查看报表 ›</span>
+      </button>
     </div>`;
 }
 
@@ -831,17 +879,24 @@ function openReportListWindow(){
   window.open(base + '?table=reportlist&_t=' + Date.now(), '_blank', 'width=1120,height=860');
 }
 
+function openProductCheckWindow(){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=prodcheck&_t=' + Date.now(), '_blank', 'width=1120,height=860');
+}
+
 function renderReportViewPanel(){
   const home = document.getElementById('viewHome');
   if(!home) return;
   document.getElementById('panel-query').classList.toggle('active', queryOpen);
   document.getElementById('panel-salary').classList.toggle('active', salaryOpen);
   document.getElementById('panel-reportlist').classList.toggle('active', reportListOpen);
-  const open = queryOpen || salaryOpen || reportListOpen;
+  document.getElementById('panel-prodcheck').classList.toggle('active', prodcheckOpen);
+  const open = queryOpen || salaryOpen || reportListOpen || prodcheckOpen;
   home.style.display = open ? 'none' : '';
   if(!open) home.innerHTML = reportViewHomeHtml();
   if(salaryOpen) renderSalary();
   if(reportListOpen) renderReportList();
+  if(prodcheckOpen){ refreshProductCheckNames(); renderProductCheck(); }
 }
 
 /* ---------- 报工单列表 ---------- */
@@ -1477,6 +1532,74 @@ function exportSalary(){
   downloadCSV('工资表_' + todayStr().replace(/-/g, '') + '.csv', salaryExportRows);
 }
 
+/* ---------- 产品数量核对表 ---------- */
+function refreshProductCheckNames(){
+  const sel = document.getElementById('pc-name');
+  if(!sel) return;
+  const cur = sel.value;
+  const names = [...new Set([...priceRows.map(p => p.name), ...reportRows.map(r => r.name)].filter(Boolean))];
+  sel.innerHTML = '<option value="">全部品名</option>'
+    + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(names.includes(cur)) sel.value = cur;
+}
+
+function renderProductCheck(){
+  const fromEl = document.getElementById('pc-from');
+  if(!fromEl) return;
+  const from = fromEl.value;
+  const to = document.getElementById('pc-to').value;
+  const name = document.getElementById('pc-name').value;
+
+  // 列：取日期范围内出现过的工序（不受品名筛选影响，保证列稳定）
+  const inRange = reportRows.filter(r => (!from || r.date >= from) && (!to || r.date <= to));
+  const procs = [...new Set(inRange.map(r => r.proc).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+
+  // 行：再按品名筛选
+  const filtered = inRange.filter(r => !name || r.name === name);
+  const names = [...new Set(filtered.map(r => r.name).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+
+  const matrix = {};
+  const nameTotal = {};
+  const procTotal = {};
+  let grand = 0;
+  names.forEach(n => { matrix[n] = {}; nameTotal[n] = 0; });
+  procs.forEach(p => procTotal[p] = 0);
+  filtered.forEach(r => {
+    if(!r.name || !r.proc) return;
+    const v = Number(r.total) || 0;
+    if(!matrix[r.name]) return;
+    matrix[r.name][r.proc] = (matrix[r.name][r.proc] || 0) + v;
+    nameTotal[r.name] += v;
+    procTotal[r.proc] += v;
+    grand += v;
+  });
+
+  const head = `<tr><th>品名</th>${procs.map(p => `<th class="num">${esc(p)}</th>`).join('')}<th class="num">合计</th></tr>`;
+  const body = [];
+  prodcheckExportRows = [['品名', ...procs, '合计']];
+  if(names.length){
+    names.forEach(n => {
+      const cells = procs.map(p => `<td class="num">${matrix[n][p] || 0}</td>`).join('');
+      body.push(`<tr><td>${esc(n)}</td>${cells}<td class="num"><strong>${nameTotal[n]}</strong></td></tr>`);
+      prodcheckExportRows.push([n, ...procs.map(p => matrix[n][p] || 0), nameTotal[n]]);
+    });
+    body.push(`<tr class="total-row"><td>合计</td>${procs.map(p => `<td class="num"><strong>${procTotal[p]}</strong></td>`).join('')}<td class="num"><strong>${grand}</strong></td></tr>`);
+    prodcheckExportRows.push(['合计', ...procs.map(p => procTotal[p]), grand]);
+  }else{
+    body.push(`<tr><td colspan="${procs.length + 2}"><div class="empty">没有符合条件的报工记录。</div></td></tr>`);
+  }
+
+  document.getElementById('pcTable').innerHTML = `<thead>${head}</thead><tbody>${body.join('')}</tbody>`;
+  document.getElementById('pcHint').textContent = `共 ${names.length} 个品名 · ${procs.length} 道工序 · 总数量 ${grand}`;
+}
+
+function exportProductCheck(){
+  if(prodcheckExportRows.length <= 1){ toast('当前没有可导出的数据', 'warn'); return; }
+  downloadCSV('产品数量核对_' + todayStr().replace(/-/g, '') + '.csv', prodcheckExportRows);
+}
+
 /* ---------- 报工汇总报表 ---------- */
 function refreshQueryNames(){
   const sel = document.getElementById('q-name');
@@ -2067,6 +2190,9 @@ document.getElementById('q-from').value = monthStartStr();
 document.getElementById('q-to').value = todayStr();
 document.getElementById('s-from').value = monthStartStr();
 document.getElementById('s-to').value = todayStr();
+document.getElementById('pc-from').value = monthStartStr();
+document.getElementById('pc-to').value = todayStr();
+refreshProductCheckNames();
 refreshSalaryFilters();
 refreshQueryNames();
 refreshQueryProcs();
