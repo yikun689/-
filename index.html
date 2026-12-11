@@ -489,13 +489,14 @@ td.num,th.num{text-align:right}
   <!-- 报工单列表 -->
   <section class="panel" id="panel-reportlist">
     <h2 class="panel-title">报工单列表</h2>
-    <p class="panel-desc">按表头筛选生产车间、工序、工人、品名及报工日期范围，可勾选多条批量删除。</p>
+    <p class="panel-desc">按表头筛选生产车间、工序、工人、品名及报工日期范围，可勾选多条批量删除或批量修改品名。</p>
 
     <div class="list-head">
       <h3>报工明细</h3>
       <div style="display:flex;align-items:center;gap:10px">
         <span id="rlHint">共 0 条</span>
         <button type="button" class="btn ghost sm" onclick="exportReportList()">导出数据</button>
+        <button type="button" class="btn ghost sm" id="rlRenameBtn" onclick="openRenameName()">批量改品名</button>
         <button type="button" class="btn primary sm" id="rlDelBtn" onclick="deleteSelectedReports()">删除选中(0)</button>
       </div>
     </div>
@@ -580,7 +581,21 @@ td.num,th.num{text-align:right}
     <p id="confirmMsg"></p>
     <div class="confirm-actions">
       <button type="button" class="btn ghost" onclick="closeConfirm(false)">取消</button>
-      <button type="button" class="btn primary" onclick="closeConfirm(true)">确定删除</button>
+      <button type="button" class="btn primary" id="confirmOk" onclick="closeConfirm(true)">确定删除</button>
+    </div>
+  </div>
+</div>
+
+<div id="renameMask" class="confirm-mask">
+  <div class="confirm-box">
+    <p style="margin-bottom:10px">将选中报工单的品名改为：</p>
+    <input id="renameInput" list="renameList" autocomplete="off" placeholder="输入或选择品名"
+      style="width:100%;height:42px;border:1px solid #e3d7c6;border-radius:11px;padding:0 12px;font:inherit;font-size:13.5px"
+      onkeydown="if(event.key==='Enter') applyRenameName()">
+    <datalist id="renameList"></datalist>
+    <div class="confirm-actions" style="margin-top:16px">
+      <button type="button" class="btn ghost" onclick="closeRenameName()">取消</button>
+      <button type="button" class="btn primary" onclick="applyRenameName()">确定修改</button>
     </div>
   </div>
 </div>
@@ -1036,6 +1051,44 @@ async function deleteSelectedReports(){
   renderQuery();
   updateCount();
   toast(`已删除 ${removed.length} 条报工单`);
+}
+
+function openRenameName(){
+  if(!rlSelected.size){ toast('请先勾选要修改品名的报工单', 'warn'); return; }
+  const list = document.getElementById('renameList');
+  const names = [...new Set([...priceRows.map(p => p.name), ...reportRows.map(r => r.name)].filter(Boolean))];
+  list.innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  const input = document.getElementById('renameInput');
+  input.value = '';
+  document.getElementById('renameMask').classList.add('show');
+  setTimeout(() => input.focus(), 50);
+}
+
+function closeRenameName(){
+  document.getElementById('renameMask').classList.remove('show');
+}
+
+async function applyRenameName(){
+  const input = document.getElementById('renameInput');
+  const newName = input.value.trim();
+  if(!newName){ toast('请输入新的品名', 'warn'); input.focus(); return; }
+  const n = rlSelected.size;
+  closeRenameName();
+  if(!await askConfirm(`确定将选中的 ${n} 条报工单的品名改为「${newName}」吗？`, '确定修改')) return;
+  const ids = new Set(rlSelected);
+  const updated = reportRows.filter(r => ids.has(r.id));
+  updated.forEach(r => { r.name = newName; cloudUpsert('report', r); });
+  saveStore(REPORT_KEY, reportRows);
+  refreshReportListFilters();
+  refreshQueryNames();
+  refreshProductCheckNames();
+  renderReportList();
+  renderReportPanel();
+  renderSalary();
+  renderQuery();
+  if(document.getElementById('pcTable')) renderProductCheck();
+  updateCount();
+  toast(`已将 ${updated.length} 条报工单的品名改为「${newName}」`);
 }
 
 /* ---------- 产品工序工价基础表 ---------- */
@@ -2091,8 +2144,9 @@ async function delReport(i){
 /* ---------- 删除确认弹层 ---------- */
 let confirmResolve = null;
 
-function askConfirm(msg){
+function askConfirm(msg, okText){
   document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmOk').textContent = okText || '确定删除';
   document.getElementById('confirmMask').classList.add('show');
   return new Promise(resolve => { confirmResolve = resolve; });
 }
