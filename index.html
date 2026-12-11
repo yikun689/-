@@ -2295,8 +2295,15 @@ function reportDeptHtml(){
 }
 
 function reportWorkerHtml(dept){
+  const procOrd = {};
+  [...procRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
+    .forEach((p, i) => { if(p.name) procOrd[p.name] = i; });
   const list = workerRows.filter(w => w.dept === dept)
-    .sort((a, b) => (a.proc || '').localeCompare(b.proc || '') || a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const oa = a.proc in procOrd ? procOrd[a.proc] : Infinity;
+      const ob = b.proc in procOrd ? procOrd[b.proc] : Infinity;
+      return oa !== ob ? oa - ob : (a.name || '').localeCompare(b.name || '');
+    });
   const groups = new Map();
   list.forEach(w => {
     const key = w.proc || '未设置工序';
