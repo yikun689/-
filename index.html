@@ -136,10 +136,10 @@ td.num,th.num{text-align:right}
 .link-btn:hover{background:var(--clay-soft)}
 .link-btn.del{color:#a4483f}
 .link-btn.del:hover{background:#f8e7e4}
-#procBody tr{cursor:move;-webkit-user-drag:element}
-#procBody tr.drag-source{opacity:.4}
-#procBody tr.drag-before{box-shadow:inset 0 2px 0 var(--clay)}
-#procBody tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
+tbody.dnd tr{cursor:move;-webkit-user-drag:element}
+tbody.dnd tr.drag-source{opacity:.4}
+tbody.dnd tr.drag-before{box-shadow:inset 0 2px 0 var(--clay)}
+tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,18px);opacity:0;pointer-events:none;background:#2a231c;color:#fff;
   padding:12px 18px;border-radius:12px;font-size:13px;box-shadow:0 14px 34px rgba(0,0,0,.22);transition:.22s;z-index:999;max-width:calc(100vw - 40px);
@@ -884,7 +884,7 @@ function baseHomeHtml(){
       </button>
       <button type="button" class="nav-card" onclick="openBaseWindow('proc')">
         <span class="nav-name">工序基础表</span>
-        <span class="nav-sub">序号 · 工序（表单工序字段统一引用此表）</span>
+        <span class="nav-sub">序号 · 工序</span>
         <span class="nav-meta">${procRows.length} 条记录 ›</span>
       </button>
       <button type="button" class="nav-card" onclick="openBaseWindow('price')">
@@ -1208,99 +1208,84 @@ function sortProcRows(){
   procRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
 }
 
-let procDragId = null;
-function dragProcStart(e){
-  const tr = e.currentTarget;
-  procDragId = tr.dataset.id;
-  e.dataTransfer.effectAllowed = 'move';
-  try { e.dataTransfer.setData('text/plain', procDragId); } catch(_) {}
-  tr.classList.add('drag-source');
-}
-function clearProcDragMarks(){
-  document.querySelectorAll('#procBody tr.drag-before, #procBody tr.drag-after, #procBody tr.drag-source')
-    .forEach(x => x.classList.remove('drag-before', 'drag-after', 'drag-source'));
-}
-function dragProcOver(e){
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-  const tr = e.target.closest('#procBody tr');
-  if(!tr) return;
-  clearProcDragMarks();
-  const rect = tr.getBoundingClientRect();
-  tr.classList.add(e.clientY > rect.top + rect.height / 2 ? 'drag-after' : 'drag-before');
-}
-function dragProcLeave(e){
-  const tr = e.target.closest('#procBody tr');
-  if(tr) tr.classList.remove('drag-before', 'drag-after');
-}
-function dragProcEnd(){
-  procDragId = null;
-  clearProcDragMarks();
-}
-function dropProc(e){
-  e.preventDefault();
-  e.stopPropagation();
-  const tr = e.currentTarget;
-  const targetId = tr.dataset.id;
-  let sourceId = procDragId;
-  if(!sourceId){ try { sourceId = e.dataTransfer.getData('text/plain'); } catch(_) {} }
-  const after = e.clientY > tr.getBoundingClientRect().top + tr.getBoundingClientRect().height / 2;
-  procDragId = null;
-  clearProcDragMarks();
-  if(!sourceId || !targetId || sourceId === targetId) return;
-  if(procEditIndex !== null){ procEditIndex = null; document.getElementById('proc-name').value = ''; setProcMode(false); }
-  sortProcRows();
-  const fromIdx = procRows.findIndex(r => r.id === sourceId);
-  const toIdx = procRows.findIndex(r => r.id === targetId);
-  if(fromIdx < 0 || toIdx < 0) return;
-  const [moved] = procRows.splice(fromIdx, 1);
-  const targetIdxAfterRemove = toIdx - (fromIdx < toIdx ? 1 : 0);
-  const insertIdx = after ? targetIdxAfterRemove + 1 : targetIdxAfterRemove;
-  procRows.splice(insertIdx, 0, moved);
-  procRows.forEach((r, i) => { r.ord = i + 1; });
-  saveStore(PROC_KEY, procRows);
-  procRows.forEach(r => cloudUpsert('proc', r));
-  renderProc();
-  toast('顺序已更新');
-}
-
-function movePrice(n, dir){
-  sortPriceRows();
-  const a = priceRows[n], b = priceRows[n + dir];
-  if(!a || !b) return;
-  const tmp = a.ord; a.ord = b.ord; b.ord = tmp;
-  sortPriceRows();
-  saveStore(PRICE_KEY, priceRows);
-  cloudUpsert('price', a);
-  cloudUpsert('price', b);
-  renderPrice();
+/* ---------- 通用：表格行拖拽排序（事件委托，绑到 tbody 一次，适用于工序/工价等基础表） ---------- */
+function setupRowDnD(tbodyId, getRows, storeKey, cloudKey, sortFn, onBeforeMove, onAfter){
+  const tbody = document.getElementById(tbodyId);
+  if(!tbody || tbody.dataset.dndBound) return;
+  tbody.dataset.dndBound = '1';
+  tbody.classList.add('dnd');
+  let sourceId = null;
+  const clearMarks = () => tbody.querySelectorAll('tr.drag-source, tr.drag-before, tr.drag-after')
+    .forEach(x => x.classList.remove('drag-source', 'drag-before', 'drag-after'));
+  tbody.addEventListener('dragstart', e => {
+    const tr = e.target.closest('tr');
+    if(!tr) return;
+    sourceId = tr.dataset.id;
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', sourceId); } catch(_) {}
+    tr.classList.add('drag-source');
+  });
+  tbody.addEventListener('dragover', e => {
+    const tr = e.target.closest('tr');
+    if(!tr) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    clearMarks();
+    const rect = tr.getBoundingClientRect();
+    tr.classList.add(e.clientY > rect.top + rect.height / 2 ? 'drag-after' : 'drag-before');
+  });
+  tbody.addEventListener('dragleave', e => {
+    const tr = e.target.closest('tr');
+    if(tr) tr.classList.remove('drag-before', 'drag-after');
+  });
+  tbody.addEventListener('dragend', () => { sourceId = null; clearMarks(); });
+  tbody.addEventListener('drop', e => {
+    const tr = e.target.closest('tr');
+    if(!tr) return;
+    e.preventDefault();
+    const rows = getRows();
+    const targetId = tr.dataset.id;
+    const after = e.clientY > tr.getBoundingClientRect().top + tr.getBoundingClientRect().height / 2;
+    const sid = sourceId;
+    sourceId = null; clearMarks();
+    if(!sid || !targetId || sid === targetId) return;
+    if(onBeforeMove) onBeforeMove();
+    if(sortFn) sortFn();
+    const fromIdx = rows.findIndex(r => r.id === sid);
+    const toIdx = rows.findIndex(r => r.id === targetId);
+    if(fromIdx < 0 || toIdx < 0) return;
+    const [moved] = rows.splice(fromIdx, 1);
+    const targetIdxAfterRemove = toIdx - (fromIdx < toIdx ? 1 : 0);
+    const insertIdx = after ? targetIdxAfterRemove + 1 : targetIdxAfterRemove;
+    rows.splice(insertIdx, 0, moved);
+    rows.forEach((r, i) => { r.ord = i + 1; });
+    if(storeKey) saveStore(storeKey, rows);
+    if(cloudKey) rows.forEach(r => cloudUpsert(cloudKey, r));
+    if(onAfter) onAfter();
+    toast('顺序已更新');
+  });
 }
 
 function renderPrice(){
   const tbody = document.getElementById('priceBody');
   if(!tbody) return;
   sortPriceRows();
-  tbody.innerHTML = priceRows.length ? priceRows.map((r, i) => {
-    const isFirst = i === 0, isLast = i === priceRows.length - 1;
-    return `
-      <tr>
+  tbody.innerHTML = priceRows.length ? priceRows.map((r, i) => `
+      <tr draggable="true" data-id="${esc(r.id)}">
         <td class="num">${i + 1}</td>
         <td>${esc(r.name)}</td>
         <td><span class="tag">${esc(r.proc)}</span></td>
         <td class="num">${Number(r.per) || 0}</td>
         <td class="num money">${fmtMoney(r.price)}</td>
         <td class="num">
-          <button type="button" class="link-btn" title="上移" ${isFirst ? 'disabled style="opacity:.35;cursor:default"' : ''} onclick="${isFirst ? '' : `movePrice(${i}, -1)`}">上移</button>
-          <button type="button" class="link-btn" title="下移" ${isLast ? 'disabled style="opacity:.35;cursor:default"' : ''} onclick="${isLast ? '' : `movePrice(${i}, 1)`}">下移</button>
           <button type="button" class="link-btn" onclick="editPrice(${i})">修改</button>
           <button type="button" class="link-btn del" onclick="delPrice(${i})">删除</button>
         </td>
-      </tr>`;
-  }).join('')
+      </tr>`).join('')
     : '<tr><td colspan="6"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
   document.getElementById('f-no').value = editIndex !== null ? editIndex + 1 : priceRows.length + 1;
-  document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 可上下移动调整顺序`;
+  document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 拖拽调整顺序`;
   refreshQueryNames();
   refreshQueryProcs();
   refreshWorkerProcOptions();
@@ -1644,9 +1629,7 @@ function renderProc(){
   if(!tbody) return;
   sortProcRows();
   tbody.innerHTML = procRows.length ? procRows.map((r, i) => `
-      <tr draggable="true" data-id="${esc(r.id)}"
-          ondragstart="dragProcStart(event)" ondragover="dragProcOver(event)"
-          ondragleave="dragProcLeave(event)" ondrop="dropProc(event)" ondragend="dragProcEnd(event)">
+      <tr draggable="true" data-id="${esc(r.id)}">
         <td class="num">${i + 1}</td>
         <td><span class="tag">${esc(r.name)}</span></td>
         <td class="num">
@@ -2622,6 +2605,12 @@ renderWorker();
 renderDept();
 renderProc();
 renderReportPanel();
+setupRowDnD('procBody', () => procRows, PROC_KEY, 'proc', sortProcRows,
+  () => { if(procEditIndex !== null){ procEditIndex = null; document.getElementById('proc-name').value = ''; setProcMode(false); } },
+  () => renderProc());
+setupRowDnD('priceBody', () => priceRows, PRICE_KEY, 'price', sortPriceRows,
+  () => { if(editIndex !== null) cancelEdit(); },
+  () => renderPrice());
 document.getElementById('q-from').value = monthStartStr();
 document.getElementById('q-to').value = todayStr();
 document.getElementById('s-from').value = monthStartStr();
