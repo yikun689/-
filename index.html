@@ -685,7 +685,7 @@ async function syncFromCloud(){
   if(!db) return;
   try{
     const [p, w, r, d] = await Promise.all([
-      db.from('price_base').select('*').order('id'),
+      db.from('price_base').select('*').order('ord'),
       db.from('worker_base').select('*').order('id'),
       db.from('report').select('*').order('date', {ascending: false}),
       db.from('dept_base').select('*').order('id')
@@ -697,7 +697,8 @@ async function syncFromCloud(){
       const { error } = await db.from('price_base').upsert(priceRows);
       if(error) throw error;
     }else if(p.data.length){
-      priceRows = p.data.map(x => ({id: x.id, name: x.name, proc: x.proc, per: Number(x.per) || 0, price: Number(x.price) || 0}));
+      priceRows = p.data.map(x => ({id: x.id, name: x.name, proc: x.proc, per: Number(x.per) || 0, price: Number(x.price) || 0, ord: Number(x.ord) || 0}));
+      normalizePriceOrder();
       saveStore(PRICE_KEY, priceRows);
     }
 
@@ -1114,29 +1115,55 @@ async function applyRenameName(){
 }
 
 /* ---------- 产品工序工价基础表 ---------- */
+function normalizePriceOrder(){
+  const has = priceRows.filter(r => Number(r.ord) > 0).sort((a, b) => Number(a.ord) - Number(b.ord));
+  const miss = priceRows.filter(r => !(Number(r.ord) > 0))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN') || a.proc.localeCompare(b.proc, 'zh-Hans-CN'));
+  priceRows = [...has, ...miss];
+  priceRows.forEach((r, i) => { r.ord = i + 1; });
+}
+
+function sortPriceRows(){
+  priceRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
+}
+
+function movePrice(n, dir){
+  sortPriceRows();
+  const a = priceRows[n], b = priceRows[n + dir];
+  if(!a || !b) return;
+  const tmp = a.ord; a.ord = b.ord; b.ord = tmp;
+  sortPriceRows();
+  saveStore(PRICE_KEY, priceRows);
+  cloudUpsert('price', a);
+  cloudUpsert('price', b);
+  renderPrice();
+}
+
 function renderPrice(){
   const tbody = document.getElementById('priceBody');
-  const sorted = priceRows
-    .map((r, i) => ({r, i}))
-    .sort((a, b) => a.r.name.localeCompare(b.r.name, 'zh-Hans-CN') || a.r.proc.localeCompare(b.r.proc, 'zh-Hans-CN'));
-  tbody.innerHTML = priceRows.length ? sorted.map(({r, i}, n) => `
+  if(!tbody) return;
+  sortPriceRows();
+  tbody.innerHTML = priceRows.length ? priceRows.map((r, i) => {
+    const isFirst = i === 0, isLast = i === priceRows.length - 1;
+    return `
       <tr>
-        <td class="num">${n + 1}</td>
+        <td class="num">${i + 1}</td>
         <td>${esc(r.name)}</td>
         <td><span class="tag">${esc(r.proc)}</span></td>
         <td class="num">${Number(r.per) || 0}</td>
         <td class="num money">${fmtMoney(r.price)}</td>
         <td class="num">
+          <button type="button" class="link-btn" title="上移" ${isFirst ? 'disabled style="opacity:.35;cursor:default"' : ''} onclick="${isFirst ? '' : `movePrice(${i}, -1)`}">上移</button>
+          <button type="button" class="link-btn" title="下移" ${isLast ? 'disabled style="opacity:.35;cursor:default"' : ''} onclick="${isLast ? '' : `movePrice(${i}, 1)`}">下移</button>
           <button type="button" class="link-btn" onclick="editPrice(${i})">修改</button>
           <button type="button" class="link-btn del" onclick="delPrice(${i})">删除</button>
         </td>
-      </tr>`).join('')
+      </tr>`;
+  }).join('')
     : '<tr><td colspan="6"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
-  document.getElementById('f-no').value = editIndex !== null
-    ? sorted.findIndex(x => x.i === editIndex) + 1
-    : priceRows.length + 1;
-  document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 序号自动编号`;
+  document.getElementById('f-no').value = editIndex !== null ? editIndex + 1 : priceRows.length + 1;
+  document.getElementById('priceHint').textContent = `共 ${priceRows.length} 条 · 可上下移动调整顺序`;
   refreshQueryNames();
   refreshQueryProcs();
   refreshWorkerProcOptions();
@@ -1195,9 +1222,10 @@ function savePrice(ev){
   const dup = priceRows.some((r, i) => r.name === name && r.proc === proc && i !== editIndex);
   if(dup){ toast('该品名和工序已存在，不能重复添加', 'warn'); return false; }
 
-  const item = {id: editIndex !== null ? priceRows[editIndex].id : uid(), name, proc, per, price: Math.round(price * 100) / 100};
+  const maxOrd = priceRows.reduce((m, r) => Math.max(m, Number(r.ord) || 0), 0);
+  const item = {id: editIndex !== null ? priceRows[editIndex].id : uid(), name, proc, per, price: Math.round(price * 100) / 100, ord: editIndex !== null ? priceRows[editIndex].ord : maxOrd + 1};
   if(editIndex !== null) priceRows[editIndex] = item;
-  else priceRows.push(item);
+  else { priceRows.push(item); sortPriceRows(); }
 
   saveStore(PRICE_KEY, priceRows);
   cloudUpsert('price', item);
@@ -2256,7 +2284,8 @@ function undoDelete(){
 
 /* ---------- 初始化 ---------- */
 function reloadData(){
-  priceRows = loadStore(PRICE_KEY).map(r => ({id: r.id || uid(), name: r.name, proc: r.proc, per: Number(r.per) || 0, price: Number(r.price) || 0}));
+  priceRows = loadStore(PRICE_KEY).map(r => ({id: r.id || uid(), name: r.name, proc: r.proc, per: Number(r.per) || 0, price: Number(r.price) || 0, ord: Number(r.ord) || 0}));
+  normalizePriceOrder();
   workerRows = loadStore(WORKER_KEY).map(r => ({id: r.id || uid(), dept: r.dept, proc: r.proc || '', name: r.name, status: r.status === '离职' ? '离职' : '在职'}));
   reportRows = loadStore(REPORT_KEY).map(r => ({
     id: r.id || uid(),
