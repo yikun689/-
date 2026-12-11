@@ -653,7 +653,7 @@ let DEPTS = BASE_DEPTS.slice();
 
 function rebuildDepts(){
   const fromData = [...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)];
-  const fromBase = [...new Set(deptRows.map(d => d.name).filter(Boolean))];
+  const fromBase = [...new Set([...deptRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0)).map(d => d.name).filter(Boolean))];
   DEPTS = fromBase.length ? fromBase : [...new Set([...BASE_DEPTS, ...fromData])];
   ['q-dept','sal-dept'].forEach(id => {
     const el = document.getElementById(id);
@@ -737,7 +737,7 @@ async function syncFromCloud(){
       db.from('price_base').select('*').order('ord'),
       db.from('worker_base').select('*').order('id'),
       db.from('report').select('*').order('date', {ascending: false}),
-      db.from('dept_base').select('*').order('id'),
+      db.from('dept_base').select('*').order('ord'),
       db.from('proc_base').select('*').order('ord')
     ]);
     const err = p.error || w.error || r.error;
@@ -776,7 +776,8 @@ async function syncFromCloud(){
       if(!d.data.length && deptRows.length){
         await db.from('dept_base').upsert(deptRows);
       }else if(d.data.length){
-        deptRows = d.data.map(x => ({id: x.id, name: x.name}));
+        deptRows = d.data.map(x => ({id: x.id, name: x.name, ord: Number(x.ord) || 0}));
+        normalizeDeptOrder();
         saveStore(DEPT_KEY, deptRows);
       }
     }
@@ -1208,6 +1209,18 @@ function sortProcRows(){
   procRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
 }
 
+function normalizeDeptOrder(){
+  const has = deptRows.filter(r => Number(r.ord) > 0).sort((a, b) => Number(a.ord) - Number(b.ord));
+  const miss = deptRows.filter(r => !(Number(r.ord) > 0))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+  deptRows = [...has, ...miss];
+  deptRows.forEach((r, i) => { r.ord = i + 1; });
+}
+
+function sortDeptRows(){
+  deptRows.sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0));
+}
+
 /* ---------- 通用：表格行拖拽排序（事件委托，绑到 tbody 一次，适用于工序/工价等基础表） ---------- */
 function setupRowDnD(tbodyId, getRows, storeKey, cloudKey, sortFn, onBeforeMove, onAfter){
   const tbody = document.getElementById(tbodyId);
@@ -1540,8 +1553,9 @@ async function delWorker(i){
 function renderDept(){
   const tbody = document.getElementById('deptBody');
   if(!tbody) return;
+  sortDeptRows();
   tbody.innerHTML = deptRows.length ? deptRows.map((r, i) => `
-      <tr>
+      <tr draggable="true" data-id="${esc(r.id)}">
         <td class="num">${i + 1}</td>
         <td><span class="tag">${esc(r.name)}</span></td>
         <td class="num">
@@ -1552,7 +1566,7 @@ function renderDept(){
     : '<tr><td colspan="3"><div class="empty">暂无记录，请在上方表单新增第一条。</div></td></tr>';
 
   document.getElementById('d-no').value = deptEditIndex !== null ? deptEditIndex + 1 : deptRows.length + 1;
-  document.getElementById('deptHint').textContent = `共 ${deptRows.length} 条 · 序号自动编号`;
+  document.getElementById('deptHint').textContent = `共 ${deptRows.length} 条 · 拖拽调整顺序`;
   refreshWorkerDeptOptions();
   refreshBaseHome();
   updateCount();
@@ -1590,8 +1604,8 @@ function saveDept(ev){
   if(dup){ toast('该生产车间已存在，不能重复添加', 'warn'); return false; }
 
   const item = {id: deptEditIndex !== null ? deptRows[deptEditIndex].id : uid(), name};
-  if(deptEditIndex !== null) deptRows[deptEditIndex] = item;
-  else deptRows.push(item);
+  if(deptEditIndex !== null){ item.ord = deptRows[deptEditIndex].ord; deptRows[deptEditIndex] = item; }
+  else { sortDeptRows(); item.ord = deptRows.length + 1; deptRows.push(item); }
 
   saveStore(DEPT_KEY, deptRows);
   cloudUpsert('dept', item);
@@ -2576,7 +2590,8 @@ function reloadData(){
     plates: Number(r.plates) || 0, per: Number(r.per) || 0, rest: Number(r.rest) || 0,
     total: Number(r.total) || 0, price: Number(r.price) || 0, amount: Number(r.amount) || 0
   }));
-  deptRows = loadStore(DEPT_KEY).map(r => ({id: r.id || uid(), name: r.name}));
+  deptRows = loadStore(DEPT_KEY).map(r => ({id: r.id || uid(), name: r.name, ord: Number(r.ord) || 0}));
+  normalizeDeptOrder();
   procRows = loadStore(PROC_KEY).map(r => ({id: r.id || uid(), name: r.name, ord: Number(r.ord) || 0}));
   if(!procRows.length){
     const seen = new Set();
@@ -2611,6 +2626,9 @@ setupRowDnD('procBody', () => procRows, PROC_KEY, 'proc', sortProcRows,
 setupRowDnD('priceBody', () => priceRows, PRICE_KEY, 'price', sortPriceRows,
   () => { if(editIndex !== null) cancelEdit(); },
   () => renderPrice());
+setupRowDnD('deptBody', () => deptRows, DEPT_KEY, 'dept', sortDeptRows,
+  () => { if(deptEditIndex !== null) cancelDeptEdit(); },
+  () => { renderDept(); rebuildDepts(); renderReportPanel(); });
 document.getElementById('q-from').value = monthStartStr();
 document.getElementById('q-to').value = todayStr();
 document.getElementById('s-from').value = monthStartStr();
