@@ -953,6 +953,13 @@ function refreshReportListWorkers(){
   renderReportList();
 }
 
+function deptOrder(name){
+  const i = deptRows.findIndex(d => d.name === name);
+  if(i >= 0) return i;
+  const j = DEPTS.indexOf(name);
+  return j >= 0 ? j : 1e9;
+}
+
 function renderReportList(){
   const tbody = document.getElementById('rlBody');
   if(!tbody) return;
@@ -972,7 +979,8 @@ function renderReportList(){
     if(from && r.date < from) return false;
     if(to && r.date > to) return false;
     return true;
-  }).sort((a, b) => b.r.date.localeCompare(a.r.date)
+  }).sort((a, b) => a.r.date.localeCompare(b.r.date)
+    || deptOrder(a.r.dept) - deptOrder(b.r.dept)
     || a.r.worker.localeCompare(b.r.worker)
     || a.r.name.localeCompare(b.r.name)
     || a.r.proc.localeCompare(b.r.proc));
