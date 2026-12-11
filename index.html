@@ -213,7 +213,7 @@ td.num,th.num{text-align:right}
         </div>
         <div class="field">
           <label>工序</label>
-          <input id="f-proc" placeholder="如 成型" autocomplete="off">
+          <select id="f-proc"></select>
         </div>
         <div class="field">
           <label>每板/每斗</label>
@@ -350,6 +350,48 @@ td.num,th.num{text-align:right}
           </tr>
         </thead>
         <tbody id="deptBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 工序基础表 -->
+  <section class="panel" id="panel-proc">
+    <h2 class="panel-title">工序基础表</h2>
+    <p class="panel-desc">登记生产中涉及的工序，系统内所有工序字段均从此表选择。</p>
+
+    <div class="form-card">
+      <h3 id="procFormTitle">新增记录<span>同一工序不可重复</span></h3>
+      <form id="procForm" class="form-grid dept" onsubmit="return saveProc(event)">
+        <div class="field">
+          <label>序号</label>
+          <input id="proc-no" readonly aria-label="序号（自动生成）">
+        </div>
+        <div class="field">
+          <label>工序</label>
+          <input id="proc-name" placeholder="如 上釉" autocomplete="off">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">保存后各表单的工序字段将引用此列表</span>
+          <button type="button" class="btn ghost" id="procCancelBtn" style="display:none" onclick="cancelProcEdit()">取消修改</button>
+          <button type="submit" class="btn primary" id="procSubmitBtn">保存记录</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>工序基础表</h3>
+      <span id="procHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:80px">序号</th>
+            <th>工序</th>
+            <th style="width:132px"></th>
+          </tr>
+        </thead>
+        <tbody id="procBody"></tbody>
       </table>
     </div>
   </section>
@@ -621,11 +663,12 @@ const PRICE_KEY = 'ceramic_price_base_v1';
 const WORKER_KEY = 'ceramic_worker_base_v1';
 const REPORT_KEY = 'ceramic_report_v1';
 const DEPT_KEY = 'ceramic_dept_base_v1';
+const PROC_KEY = 'ceramic_proc_base_v1';
 
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
 const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
 const SUPABASE_ANON_KEY = 'sb_publishable_VapPdD7DRMoAhGboUB2qwA_XQPkKWnq';   // Settings → API → anon public
-const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base'};
+const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base', proc: 'proc_base'};
 const db = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -638,9 +681,11 @@ let priceRows = [];
 let workerRows = [];
 let reportRows = [];
 let deptRows = [];
+let procRows = [];
 let editIndex = null;
 let workerEditIndex = null;
 let deptEditIndex = null;
+let procEditIndex = null;
 let rpDept = null;
 let rpWorker = null;
 let rpEditIndex = null;
@@ -684,11 +729,12 @@ async function cloudDelete(kind, row){
 async function syncFromCloud(){
   if(!db) return;
   try{
-    const [p, w, r, d] = await Promise.all([
+    const [p, w, r, d, pr] = await Promise.all([
       db.from('price_base').select('*').order('ord'),
       db.from('worker_base').select('*').order('id'),
       db.from('report').select('*').order('date', {ascending: false}),
-      db.from('dept_base').select('*').order('id')
+      db.from('dept_base').select('*').order('id'),
+      db.from('proc_base').select('*').order('id')
     ]);
     const err = p.error || w.error || r.error;
     if(err) throw err;
@@ -731,10 +777,21 @@ async function syncFromCloud(){
       }
     }
 
+    /* 工序基础表：云端表未创建时忽略，不影响其他数据同步 */
+    if(!pr.error){
+      if(!pr.data.length && procRows.length){
+        await db.from('proc_base').upsert(procRows);
+      }else if(pr.data.length){
+        procRows = pr.data.map(x => ({id: x.id, name: x.name}));
+        saveStore(PROC_KEY, procRows);
+      }
+    }
+
     rebuildDepts();
     renderPrice();
     renderWorker();
     renderDept();
+    renderProc();
     renderReportPanel();
     refreshSalaryFilters();
     refreshQueryProcs();
@@ -764,17 +821,18 @@ function updateCount(){
   if(STANDALONE === 'price') chip.textContent = `共 ${priceRows.length} 条`;
   else if(STANDALONE === 'worker') chip.textContent = `共 ${workerRows.length} 条`;
   else if(STANDALONE === 'dept') chip.textContent = `共 ${deptRows.length} 条`;
+  else if(STANDALONE === 'proc') chip.textContent = `共 ${procRows.length} 条`;
   else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
-  else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条`;
+  else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工序表 ${procRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'salary') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'reportlist') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'prodcheck') chip.textContent = `共 ${reportRows.length} 条`;
-  else chip.textContent = `工价表 ${priceRows.length} 条 · 工人表 ${workerRows.length} 条 · 报工单 ${reportRows.length} 条`;
+  else chip.textContent = `工价表 ${priceRows.length} 条 · 工序表 ${procRows.length} 条 · 工人表 ${workerRows.length} 条 · 报工单 ${reportRows.length} 条`;
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','reportlist','prodcheck'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','reportlist','prodcheck'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -799,11 +857,11 @@ function setupMode(){
     prodcheckOpen = true;
   }else{
     document.getElementById('panel-base').classList.add('active');
-    if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept') baseKind = STANDALONE;
+    if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept' || STANDALONE === 'proc') baseKind = STANDALONE;
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -818,6 +876,11 @@ function baseHomeHtml(){
         <span class="nav-name">生产车间基础表</span>
         <span class="nav-sub">序号 · 生产车间</span>
         <span class="nav-meta">${deptRows.length} 条记录 ›</span>
+      </button>
+      <button type="button" class="nav-card" onclick="openBaseWindow('proc')">
+        <span class="nav-name">工序基础表</span>
+        <span class="nav-sub">序号 · 工序（表单工序字段统一引用此表）</span>
+        <span class="nav-meta">${procRows.length} 条记录 ›</span>
       </button>
       <button type="button" class="nav-card" onclick="openBaseWindow('price')">
         <span class="nav-name">产品工序工价基础表</span>
@@ -843,6 +906,7 @@ function renderBasePanel(){
   document.getElementById('panel-price').classList.toggle('active', baseKind === 'price');
   document.getElementById('panel-worker').classList.toggle('active', baseKind === 'worker');
   document.getElementById('panel-dept').classList.toggle('active', baseKind === 'dept');
+  document.getElementById('panel-proc').classList.toggle('active', baseKind === 'proc');
   view.style.display = baseKind ? 'none' : '';
   if(!baseKind) view.innerHTML = baseHomeHtml();
 }
@@ -926,7 +990,7 @@ function refreshReportListFilters(){
 
   const psel = document.getElementById('rl-proc');
   const curP = psel.value;
-  const procs = [...new Set([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)].filter(Boolean))];
+  const procs = procList([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)]);
   psel.innerHTML = '<option value="">全部工序</option>'
     + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
   if(procs.includes(curP)) psel.value = curP;
@@ -1167,6 +1231,7 @@ function renderPrice(){
   refreshQueryNames();
   refreshQueryProcs();
   refreshWorkerProcOptions();
+  refreshPriceProcOptions();
   refreshBaseHome();
   updateCount();
 }
@@ -1187,6 +1252,7 @@ function editPrice(i){
   editIndex = i;
   const r = priceRows[i];
   document.getElementById('f-name').value = r.name;
+  refreshPriceProcOptions(r.proc);
   document.getElementById('f-proc').value = r.proc;
   document.getElementById('f-per').value = Number(r.per) || 0;
   document.getElementById('f-price').value = Number(r.price).toFixed(2);
@@ -1269,11 +1335,27 @@ async function delPrice(i){
 }
 
 /* ---------- 车间工人基础表 ---------- */
+// 工序下拉选项：以工序基础表为主，合并传入的历史值（保证旧数据仍可选），按名称排序
+function procList(extras){
+  return [...new Set([...procRows.map(p => p.name), ...(extras || [])].filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+}
+
+function refreshPriceProcOptions(keep){
+  const sel = document.getElementById('f-proc');
+  if(!sel || sel.tagName !== 'SELECT') return;
+  const cur = keep !== undefined ? keep : sel.value;
+  const procs = procList([...priceRows.map(p => p.proc), cur]);
+  sel.innerHTML = '<option value="">（请选择工序）</option>'
+    + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  sel.value = procs.includes(cur) ? cur : '';
+}
+
 function refreshWorkerProcOptions(keep){
   const sel = document.getElementById('w-proc');
   if(!sel) return;
   const cur = keep !== undefined ? keep : sel.value;
-  const procs = [...new Set([...priceRows.map(p => p.proc).filter(Boolean), ...(cur ? [cur] : [])])];
+  const procs = procList([...workerRows.map(w => w.proc), cur]);
   sel.innerHTML = '<option value="">（未设置）</option>'
     + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
   sel.value = procs.includes(cur) ? cur : '';
@@ -1474,6 +1556,122 @@ async function delDept(i){
   renderReportPanel();
   cloudDelete('dept', item);
   toast('已删除该条记录', null, {kind:'dept', index:i, item});
+}
+
+/* ---------- 工序基础表 ---------- */
+function renderProc(){
+  const tbody = document.getElementById('procBody');
+  if(!tbody) return;
+  if(!procRows.length){
+    tbody.innerHTML = `<tr><td colspan="3" class="empty">暂无数据，可在上方新增工序</td></tr>`;
+  } else {
+    tbody.innerHTML = procRows.map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${esc(r.name)}</td>
+        <td class="actions">
+          <button type="button" class="btn mini" onclick="editProc(${i})">编辑</button>
+          <button type="button" class="btn danger mini" onclick="delProc(${i})">删除</button>
+        </td>
+      </tr>`).join('');
+  }
+  const hint = document.getElementById('procHint');
+  if(hint) hint.textContent = `共 ${procRows.length} 条 · 各表单工序字段统一引用此表`;
+  const no = document.getElementById('proc-no');
+  if(no) no.value = procEditIndex !== null ? procEditIndex + 1 : (procRows.length + 1);
+  refreshBaseHome();
+  updateCount();
+}
+
+function setProcMode(editing){
+  const t = document.getElementById('procFormTitle');
+  if(t) t.innerHTML = editing ? '编辑记录<span>修改后将同步到云端</span>' : '新增记录<span>同一工序不可重复</span>';
+  const sub = document.getElementById('procSubmitBtn');
+  if(sub) sub.textContent = editing ? '保存修改' : '保存记录';
+  const can = document.getElementById('procCancelBtn');
+  if(can) can.style.display = editing ? '' : 'none';
+  const no = document.getElementById('proc-no');
+  if(no) no.value = editing && procEditIndex !== null ? procEditIndex + 1 : (procRows.length + 1);
+}
+
+function editProc(i){
+  procEditIndex = i;
+  const r = procRows[i];
+  document.getElementById('proc-name').value = r.name;
+  setProcMode(true);
+  document.getElementById('proc-name').focus();
+}
+
+function cancelProcEdit(){
+  procEditIndex = null;
+  document.getElementById('proc-name').value = '';
+  setProcMode(false);
+}
+
+function syncProcRename(oldName, newName){
+  if(!oldName || oldName === newName) return;
+  priceRows.filter(p => p.proc === oldName).forEach(p => { p.proc = newName; cloudUpsert('price', p); });
+  workerRows.filter(w => w.proc === oldName).forEach(w => { w.proc = newName; cloudUpsert('worker', w); });
+  reportRows.filter(r => r.proc === oldName).forEach(r => { r.proc = newName; cloudUpsert('report', r); });
+  saveStore(PRICE_KEY, priceRows);
+  saveStore(WORKER_KEY, workerRows);
+  saveStore(REPORT_KEY, reportRows);
+}
+
+function saveProc(e){
+  e.preventDefault();
+  const name = document.getElementById('proc-name').value.trim();
+  if(!name){ showToast('工序不能为空'); return false; }
+  const dup = procRows.some((r, i) => r.name === name && i !== procEditIndex);
+  if(dup){ showToast('该工序已存在'); return false; }
+  if(procEditIndex !== null){
+    const oldName = procRows[procEditIndex].name;
+    procRows[procEditIndex].name = name;
+    saveStore(PROC_KEY, procRows);
+    syncProcRename(oldName, name);
+    cloudUpsert('proc', procRows[procEditIndex]);
+    renderProc();
+    renderPrice();
+    renderWorker();
+    refreshSalaryFilters();
+    refreshReportListFilters();
+    renderReportList();
+    renderProductCheck();
+    showToast('记录已保存');
+  } else {
+    procRows.push({id: uid(), name});
+    saveStore(PROC_KEY, procRows);
+    cloudUpsert('proc', procRows[procRows.length - 1]);
+    renderProc();
+    refreshWorkerProcOptions();
+    refreshPriceProcOptions();
+    refreshQueryProcs();
+    refreshSalaryFilters();
+    refreshReportListFilters();
+    showToast('记录已保存');
+  }
+  procEditIndex = null;
+  document.getElementById('proc-name').value = '';
+  setProcMode(false);
+  return false;
+}
+
+function delProc(i){
+  const item = procRows[i];
+  if(!confirm(`确定删除工序「${item.name}」？已引用该工序的报工/工价/工人数据不会被删除。`)) return;
+  procRows.splice(i, 1);
+  if(procEditIndex === i) procEditIndex = null;
+  else if(procEditIndex > i) procEditIndex--;
+  saveStore(PROC_KEY, procRows);
+  cloudDelete('proc', item);
+  renderProc();
+  refreshWorkerProcOptions();
+  refreshPriceProcOptions();
+  refreshQueryProcs();
+  refreshSalaryFilters();
+  refreshReportListFilters();
+  renderProductCheck();
+  toast('已删除该条记录', null, {kind:'proc', index:i, item});
 }
 
 /* ---------- 报工单 ---------- */
@@ -1759,7 +1957,7 @@ function refreshQueryProcs(){
   const sel = document.getElementById('q-proc');
   if(!sel) return;
   const cur = sel.value;
-  const procs = [...new Set([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)].filter(Boolean))];
+  const procs = procList([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)]);
   sel.innerHTML = '<option value="">全部工序</option>'
     + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
   if(procs.includes(cur)) sel.value = cur;
@@ -1870,7 +2068,7 @@ function refreshSalaryFilters(){
   const dept = deptSel.value;
 
   const curProc = procSel.value;
-  const procs = [...new Set([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)])];
+  const procs = procList([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)]);
   procSel.innerHTML = '<option value="">全部工序</option>'
     + procs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
   if(procs.includes(curProc)) procSel.value = curProc;
@@ -2293,6 +2491,16 @@ function undoDelete(){
     renderDept();
     rebuildDepts();
     renderReportPanel();
+  }else if(kind === 'proc'){
+    procRows.splice(index, 0, item);
+    saveStore(PROC_KEY, procRows);
+    cloudUpsert('proc', item);
+    renderProc();
+    refreshWorkerProcOptions();
+    refreshPriceProcOptions();
+    refreshQueryProcs();
+    refreshSalaryFilters();
+    refreshReportListFilters();
   }else{
     reportRows.splice(index, 0, item);
     saveStore(REPORT_KEY, reportRows);
@@ -2314,10 +2522,18 @@ function reloadData(){
     total: Number(r.total) || 0, price: Number(r.price) || 0, amount: Number(r.amount) || 0
   }));
   deptRows = loadStore(DEPT_KEY).map(r => ({id: r.id || uid(), name: r.name}));
+  procRows = loadStore(PROC_KEY).map(r => ({id: r.id || uid(), name: r.name}));
+  if(!procRows.length){
+    const seen = new Set();
+    [...priceRows.map(p => p.proc), ...workerRows.map(w => w.proc)].forEach(n => {
+      if(n && !seen.has(n)){ seen.add(n); procRows.push({id: uid(), name: n}); }
+    });
+  }
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
   saveStore(DEPT_KEY, deptRows);
+  saveStore(PROC_KEY, procRows);
   rebuildDepts();
 }
 
@@ -2331,6 +2547,7 @@ reloadData();
 renderPrice();
 renderWorker();
 renderDept();
+renderProc();
 renderReportPanel();
 document.getElementById('q-from').value = monthStartStr();
 document.getElementById('q-to').value = todayStr();
@@ -2364,16 +2581,18 @@ if(db){
     .on('postgres_changes', {event: '*', schema: 'public', table: 'worker_base'}, scheduleCloudSync)
     .on('postgres_changes', {event: '*', schema: 'public', table: 'price_base'}, scheduleCloudSync)
     .on('postgres_changes', {event: '*', schema: 'public', table: 'report'}, scheduleCloudSync)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'proc_base'}, scheduleCloudSync)
     .subscribe();
 }
 
 /* 其他窗口修改数据后同步刷新当前窗口 */
 window.addEventListener('storage', e => {
-  if(![PRICE_KEY, WORKER_KEY, REPORT_KEY, DEPT_KEY].includes(e.key)) return;
+  if(![PRICE_KEY, WORKER_KEY, REPORT_KEY, DEPT_KEY, PROC_KEY].includes(e.key)) return;
   reloadData();
   renderPrice();
   renderWorker();
   renderDept();
+  renderProc();
   renderReportPanel();
   refreshQueryProcs();
   refreshQueryWorkers();
