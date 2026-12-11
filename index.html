@@ -97,6 +97,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .form-grid.query{grid-template-columns:repeat(5,minmax(0,1fr))}
 .form-grid.query6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .form-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.form-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field label{font-size:11.5px;color:var(--muted);font-weight:600}
 .field input,.field select{height:42px;border:1px solid #e3d7c6;border-radius:11px;background:#fff;padding:0 12px;
@@ -128,6 +129,24 @@ tbody tr.total-row td{background:var(--clay-soft);border-top:1px solid #dcc3b3;f
 .filter-row th{padding:6px}
 .filter-row select,.filter-row input[type=date]{height:32px;border:1px solid #e3d7c6;border-radius:8px;background:#fff;font:inherit;font-size:12px;color:var(--ink);padding:0 6px;width:100%}
 .filter-row .date-range{display:flex;flex-direction:column;gap:4px}
+/* 下拉勾选式多选（空选=全部） */
+.msel{position:relative}
+.msel-btn{width:100%;height:42px;border:1px solid #e3d7c6;border-radius:11px;background:#fff;padding:0 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font:inherit;font-size:13.5px;color:var(--ink);text-align:left;transition:.15s}
+.msel-btn:hover{border-color:var(--clay-2)}
+.msel-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.msel-caret{color:#999;font-size:10px;flex-shrink:0}
+.msel-panel{position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;min-width:140px;background:#fff;
+  border:1px solid #e3d7c6;border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px}
+.msel-actions{display:flex;gap:14px;padding:3px 6px 6px;border-bottom:1px solid #f0e6d6;margin-bottom:3px}
+.msel-actions a{font-size:12px;color:#b8860b;cursor:pointer;text-decoration:none}
+.msel-actions a:hover{text-decoration:underline}
+.msel-list{max-height:220px;overflow-y:auto}
+.msel-item{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink)}
+.msel-item:hover{background:#faf3e6}
+.msel-empty{font-size:12px;color:var(--muted);padding:6px;text-align:center}
+.filter-row .msel-btn{height:32px;border-radius:8px;font-size:12px;padding:0 8px}
+.filter-row .msel-panel{min-width:130px}
 td.num,th.num{text-align:right}
 .tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--clay-soft);color:var(--clay-dark)}
 .tag.off{background:#efe6d9;color:#8a7c6d}
@@ -420,7 +439,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
       <div class="form-grid query6">
         <div class="field">
           <label>生产车间</label>
-          <select id="q-dept" onchange="refreshQueryWorkers()"></select>
+          <div class="msel" id="q-dept"></div>
         </div>
         <div class="field">
           <label>工序</label>
@@ -482,7 +501,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
       <div class="form-grid query">
         <div class="field">
           <label>生产车间</label>
-          <select id="sal-dept" onchange="refreshSalaryFilters()"></select>
+          <div class="msel" id="sal-dept"></div>
         </div>
         <div class="field">
           <label>工序</label>
@@ -566,7 +585,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
           <tr class="filter-row">
             <th></th>
             <th><div class="date-range"><input type="date" id="rl-from" onchange="renderReportList()"><input type="date" id="rl-to" onchange="renderReportList()"></div></th>
-            <th><select id="rl-dept" onchange="refreshReportListWorkers()"></select></th>
+            <th><div class="msel" id="rl-dept"></div></th>
             <th><select id="rl-proc" onchange="renderReportList()"></select></th>
             <th><select id="rl-worker" onchange="renderReportList()"></select></th>
             <th><select id="rl-name" onchange="renderReportList()"></select></th>
@@ -586,11 +605,15 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   <!-- 产品数量核对表 -->
   <section class="panel" id="panel-prodcheck">
     <h2 class="panel-title">产品数量核对表</h2>
-    <p class="panel-desc">按报工日期范围与品名筛选，结果以「品名」为行、「工序」为列，汇总每道工序的总数量。</p>
+    <p class="panel-desc">按报工日期范围、生产车间与品名筛选，结果以「品名」为行、「工序」为列，汇总每道工序的总数量。</p>
 
     <div class="form-card">
       <h3>筛选条件<span>选择后结果即时更新</span></h3>
-      <div class="form-grid three">
+      <div class="form-grid four">
+        <div class="field">
+          <label>生产车间</label>
+          <div class="msel" id="pc-dept"></div>
+        </div>
         <div class="field">
           <label>开始日期</label>
           <input id="pc-from" type="date" onchange="renderProductCheck()">
@@ -651,17 +674,71 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
 const BASE_DEPTS = ['成型车间','擦水车间','上釉车间','贴花车间','包装车间'];
 let DEPTS = BASE_DEPTS.slice();
 
+/* ---------- 通用：下拉勾选式多选（空选=全部，命中任一选中项即匹配） ---------- */
+const MS = {}; // id -> {label, getOptions, onChange, sel:Set}
+function mselInit(id, label, getOptions, onChange){
+  MS[id] = {label, getOptions, onChange, sel: new Set()};
+  mselRender(id);
+}
+function mselGetValues(id){ const m = MS[id]; return m ? [...m.sel] : []; }
+function mselSummary(id){
+  const m = MS[id]; if(!m) return '';
+  const n = m.sel.size;
+  if(n === 0) return '全部' + m.label;
+  const vals = [...m.sel];
+  return n <= 2 ? vals.join('、') : `已选 ${n} 项`;
+}
+function mselRender(id){
+  const m = MS[id]; const box = document.getElementById(id);
+  if(!m || !box) return;
+  const opts = m.getOptions() || [];
+  [...m.sel].forEach(v => { if(!opts.includes(v)) m.sel.delete(v); }); // 清理已删除项
+  box.innerHTML = `<button type="button" class="msel-btn" onclick="mselToggle('${id}', event)">
+      <span class="msel-txt">${esc(mselSummary(id))}</span><span class="msel-caret">▾</span>
+    </button>
+    <div class="msel-panel" id="${id}-panel" style="display:none">
+      <div class="msel-actions"><a onclick="mselAll('${id}', event)">全选</a><a onclick="mselClear('${id}', event)">清空</a></div>
+      <div class="msel-list">${opts.length ? opts.map(o => `<label class="msel-item"><input type="checkbox" value="${esc(o)}" ${m.sel.has(o)?'checked':''} onchange="mselSetVal('${id}', this.value, this.checked)">${esc(o)}</label>`).join('') : '<div class="msel-empty">暂无选项</div>'}</div>
+    </div>`;
+}
+function mselRefresh(id){ if(MS[id]) mselRender(id); }
+function mselUpdateBtn(id){
+  const txt = document.querySelector(`#${CSS.escape(id)} .msel-txt`);
+  if(txt) txt.textContent = mselSummary(id);
+}
+function mselToggle(id, e){
+  e.stopPropagation();
+  const panel = document.getElementById(id + '-panel');
+  if(!panel) return;
+  const open = panel.style.display !== 'none';
+  mselCloseAll();
+  if(!open) panel.style.display = 'block';
+}
+function mselCloseAll(){ document.querySelectorAll('.msel-panel').forEach(p => p.style.display = 'none'); }
+function mselAll(id, e){
+  e.stopPropagation(); const m = MS[id]; if(!m) return;
+  (m.getOptions() || []).forEach(o => m.sel.add(o));
+  document.querySelectorAll(`#${CSS.escape(id)}-panel .msel-item input`).forEach(cb => cb.checked = true);
+  mselUpdateBtn(id); m.onChange && m.onChange();
+}
+function mselClear(id, e){
+  e.stopPropagation(); const m = MS[id]; if(!m) return;
+  m.sel.clear();
+  document.querySelectorAll(`#${CSS.escape(id)}-panel .msel-item input`).forEach(cb => cb.checked = false);
+  mselUpdateBtn(id); m.onChange && m.onChange();
+}
+function mselSetVal(id, val, checked){
+  const m = MS[id]; if(!m) return;
+  if(checked) m.sel.add(val); else m.sel.delete(val);
+  mselUpdateBtn(id); m.onChange && m.onChange();
+}
+document.addEventListener('click', e => { if(!e.target.closest('.msel')) mselCloseAll(); });
+
 function rebuildDepts(){
   const fromData = [...workerRows.map(w => w.dept).filter(Boolean), ...reportRows.map(r => r.dept).filter(Boolean)];
   const fromBase = [...new Set([...deptRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0)).map(d => d.name).filter(Boolean))];
   DEPTS = fromBase.length ? fromBase : [...new Set([...BASE_DEPTS, ...fromData])];
-  ['q-dept','sal-dept'].forEach(id => {
-    const el = document.getElementById(id);
-    if(!el) return;
-    const cur = el.value;
-    el.innerHTML = '<option value="">全部车间</option>' + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-    if(cur && DEPTS.includes(cur)) el.value = cur;
-  });
+  ['q-dept','sal-dept','rl-dept','pc-dept'].forEach(id => mselRefresh(id));
 }
 const PRICE_KEY = 'ceramic_price_base_v1';
 const WORKER_KEY = 'ceramic_worker_base_v1';
@@ -1011,12 +1088,7 @@ function renderReportViewPanel(){
 
 /* ---------- 报工单列表 ---------- */
 function refreshReportListFilters(){
-  const dsel = document.getElementById('rl-dept');
-  if(!dsel) return;
-  const curD = dsel.value;
-  dsel.innerHTML = '<option value="">全部车间</option>'
-    + DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-  if(DEPTS.includes(curD)) dsel.value = curD;
+  mselRefresh('rl-dept');
 
   const psel = document.getElementById('rl-proc');
   const curP = psel.value;
@@ -1036,12 +1108,11 @@ function refreshReportListFilters(){
 }
 
 function refreshReportListWorkers(){
-  const dsel = document.getElementById('rl-dept');
   const wsel = document.getElementById('rl-worker');
-  if(!dsel || !wsel) return;
-  const dept = dsel.value;
+  if(!wsel) return;
+  const depts = mselGetValues('rl-dept');
   const cur = wsel.value;
-  const workers = [...new Set(reportRows.filter(r => !dept || r.dept === dept).map(r => r.worker))];
+  const workers = [...new Set(reportRows.filter(r => !depts.length || depts.includes(r.dept)).map(r => r.worker))];
   wsel.innerHTML = '<option value="">全部工人</option>'
     + workers.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
   if(workers.includes(cur)) wsel.value = cur;
@@ -1080,7 +1151,7 @@ function makeReportGroupCompare(){
 function renderReportList(){
   const tbody = document.getElementById('rlBody');
   if(!tbody) return;
-  const dept = document.getElementById('rl-dept').value;
+  const depts = mselGetValues('rl-dept');
   const proc = document.getElementById('rl-proc').value;
   const worker = document.getElementById('rl-worker').value;
   const name = document.getElementById('rl-name').value;
@@ -1089,7 +1160,7 @@ function renderReportList(){
 
   const rows = reportRows.map((r, i) => ({r, i})).filter(x => {
     const r = x.r;
-    if(dept && r.dept !== dept) return false;
+    if(depts.length && !depts.includes(r.dept)) return false;
     if(proc && r.proc !== proc) return false;
     if(worker && r.worker !== worker) return false;
     if(name && r.name !== name) return false;
@@ -2026,6 +2097,7 @@ function exportSalary(){
 
 /* ---------- 产品数量核对表 ---------- */
 function refreshProductCheckNames(){
+  mselRefresh('pc-dept');
   const sel = document.getElementById('pc-name');
   if(!sel) return;
   const cur = sel.value;
@@ -2041,9 +2113,10 @@ function renderProductCheck(){
   const from = fromEl.value;
   const to = document.getElementById('pc-to').value;
   const name = document.getElementById('pc-name').value;
+  const depts = mselGetValues('pc-dept');
 
-  // 列：取日期范围内出现过的工序（不受品名筛选影响，保证列稳定）
-  const inRange = reportRows.filter(r => (!from || r.date >= from) && (!to || r.date <= to));
+  // 列：取日期范围 + 选中车间内出现过的工序（不受品名筛选影响，保证列稳定）
+  const inRange = reportRows.filter(r => (!depts.length || depts.includes(r.dept)) && (!from || r.date >= from) && (!to || r.date <= to));
   // 工序按工序基础表中的序号(ord)排列
   const procOrd = {};
   [...procRows].sort((a, b) => (Number(a.ord) || 0) - (Number(b.ord) || 0))
@@ -2122,19 +2195,18 @@ function refreshQueryProcs(){
 }
 
 function refreshQueryWorkers(){
-  const dept = document.getElementById('q-dept').value;
+  const depts = mselGetValues('q-dept');
   const sel = document.getElementById('q-worker');
-  const names = [...new Set(workerRows.filter(w => !dept || w.dept === dept).map(w => w.name))];
+  const names = [...new Set(workerRows.filter(w => !depts.length || depts.includes(w.dept)).map(w => w.name))];
   sel.innerHTML = '<option value="">全部工人</option>'
     + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   renderQuery();
 }
 
 function renderQuery(){
-  const deptSel = document.getElementById('q-dept');
   const workerSel = document.getElementById('q-worker');
-  if(!deptSel || !workerSel) return;
-  const dept = deptSel.value;
+  if(!workerSel) return;
+  const depts = mselGetValues('q-dept');
   const worker = workerSel.value;
   const proc = document.getElementById('q-proc').value;
   const name = document.getElementById('q-name').value;
@@ -2143,7 +2215,7 @@ function renderQuery(){
 
   const groups = {};
   reportRows.forEach(r => {
-    if(dept && r.dept !== dept) return;
+    if(depts.length && !depts.includes(r.dept)) return;
     if(worker && r.worker !== worker) return;
     if(proc && r.proc !== proc) return;
     if(name && r.name !== name) return;
@@ -2217,11 +2289,10 @@ function renderQuery(){
 
 /* ---------- 工资表 ---------- */
 function refreshSalaryFilters(){
-  const deptSel = document.getElementById('sal-dept');
   const procSel = document.getElementById('sal-proc');
   const workerSel = document.getElementById('sal-worker');
-  if(!deptSel || !procSel || !workerSel) return;
-  const dept = deptSel.value;
+  if(!procSel || !workerSel) return;
+  const depts = mselGetValues('sal-dept');
 
   const curProc = procSel.value;
   const procs = procList([...priceRows.map(p => p.proc), ...reportRows.map(r => r.proc)]);
@@ -2230,7 +2301,7 @@ function refreshSalaryFilters(){
   if(procs.includes(curProc)) procSel.value = curProc;
 
   const curWorker = workerSel.value;
-  const workers = [...new Set(workerRows.filter(w => !dept || w.dept === dept).map(w => w.name))];
+  const workers = [...new Set(workerRows.filter(w => !depts.length || depts.includes(w.dept)).map(w => w.name))];
   workerSel.innerHTML = '<option value="">全部工人</option>'
     + workers.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   if(workers.includes(curWorker)) workerSel.value = curWorker;
@@ -2239,9 +2310,7 @@ function refreshSalaryFilters(){
 }
 
 function renderSalary(){
-  const deptSel = document.getElementById('sal-dept');
-  if(!deptSel) return;
-  const dept = deptSel.value;
+  const depts = mselGetValues('sal-dept');
   const proc = document.getElementById('sal-proc').value;
   const worker = document.getElementById('sal-worker').value;
   const from = document.getElementById('s-from').value;
@@ -2249,7 +2318,7 @@ function renderSalary(){
 
   const groups = {};
   reportRows.forEach(r => {
-    if(dept && r.dept !== dept) return;
+    if(depts.length && !depts.includes(r.dept)) return;
     if(proc && r.proc !== proc) return;
     if(worker && r.worker !== worker) return;
     if(from && r.date < from) return;
@@ -2707,6 +2776,12 @@ if(STANDALONE === 'report'){
 }
 
 reloadData();
+
+/* 初始化四处报表的生产车间多选筛选（空选=全部，命中任一选中车间即展示） */
+mselInit('q-dept', '车间', () => DEPTS, refreshQueryWorkers);
+mselInit('sal-dept', '车间', () => DEPTS, refreshSalaryFilters);
+mselInit('rl-dept', '车间', () => DEPTS, refreshReportListWorkers);
+mselInit('pc-dept', '车间', () => DEPTS, renderProductCheck);
 
 renderPrice();
 renderWorker();
