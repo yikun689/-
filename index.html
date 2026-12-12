@@ -812,7 +812,13 @@ async function cloudUpsert(kind, row){
     const {remark, ...rest} = row;
     payload = rest;
   }
-  const { error } = await db.from(CLOUD_TABLE[kind]).upsert(payload);
+  let { error } = await db.from(CLOUD_TABLE[kind]).upsert(payload);
+  /* 云端 report 表还没有 remark 列时，剔除备注后重试，避免整条记录保存失败 */
+  if(error && kind === 'report' && payload !== row && /remark/i.test(error.message || '')){
+    reportHasCloudRemark = false;
+    const {remark, ...rest} = row;
+    ({ error } = await db.from(CLOUD_TABLE[kind]).upsert(rest));
+  }
   if(error) toast('云端保存失败：' + error.message, 'warn');
 }
 
@@ -885,11 +891,13 @@ async function syncFromCloud(){
     }
 
     if(r.data.length){
+      /* 云端 remark 为空（表未加列或未写入）时保留本地已填写的备注，避免同步后被清空 */
+      const localRemark = new Map(reportRows.map(x => [x.id, x.remark || '']));
       reportRows = r.data.map(x => ({
         id: x.id, date: x.date, dept: x.dept, worker: x.worker, name: x.name, proc: x.proc,
         plates: Number(x.plates) || 0, per: Number(x.per) || 0, rest: Number(x.rest) || 0,
         total: Number(x.total) || 0, price: Number(x.price) || 0, amount: Number(x.amount) || 0,
-        remark: x.remark || ''
+        remark: (x.remark && String(x.remark).trim()) ? x.remark : (localRemark.get(x.id) || '')
       }));
     }else{
       reportRows = [];
@@ -2836,7 +2844,8 @@ function reloadData(){
     id: r.id || uid(),
     date: r.date, dept: r.dept, worker: r.worker, name: r.name, proc: r.proc,
     plates: Number(r.plates) || 0, per: Number(r.per) || 0, rest: Number(r.rest) || 0,
-    total: Number(r.total) || 0, price: Number(r.price) || 0, amount: Number(r.amount) || 0
+    total: Number(r.total) || 0, price: Number(r.price) || 0, amount: Number(r.amount) || 0,
+    remark: r.remark || ''
   }));
   deptRows = loadStore(DEPT_KEY).map(r => ({id: r.id || uid(), name: r.name, ord: Number(r.ord) || 0}));
   normalizeDeptOrder();
