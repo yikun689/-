@@ -86,6 +86,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .nav-card:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
 .nav-card .nav-name{display:block;font-size:16px;margin-bottom:4px}
 .nav-card .nav-sub{display:block;font-size:12px;color:var(--muted);margin-bottom:12px}
+.nav-card .nav-sub.tight{margin-bottom:4px}
 .nav-card .nav-meta{display:block;font-size:12.5px;font-weight:600;color:var(--clay)}
 .form-card{background:#faf5ec;border:1px solid #eedfce;border-radius:16px;padding:20px;margin-bottom:24px}
 .form-card h3{margin:0 0 16px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -125,6 +126,8 @@ tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:#fffaf2}
 tbody tr.sum-row td{background:#faf4ea;border-top:1px solid var(--line);font-size:12.5px}
 tbody tr.sum-row:hover td{background:#faf4ea}
+tbody tr.worker-row td{background:#f3ecdf;border-top:1px solid #e2d6c6;font-size:12.5px}
+tbody tr.worker-row:hover td{background:#f3ecdf}
 tbody tr.total-row td{background:var(--clay-soft);border-top:1px solid #dcc3b3;font-size:13px;font-weight:700}
 .filter-row th{padding:6px}
 .filter-row select,.filter-row input[type=date]{height:32px;border:1px solid #e3d7c6;border-radius:8px;background:#fff;font:inherit;font-size:12px;color:var(--ink);padding:0 6px;width:100%}
@@ -557,7 +560,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   <!-- 报工单列表 -->
   <section class="panel" id="panel-reportlist">
     <h2 class="panel-title">报工单列表</h2>
-    <p class="panel-desc">按表头筛选生产车间、工序、工人、品名及报工日期范围，可勾选多条批量删除或批量修改品名。</p>
+    <p class="panel-desc">按表头筛选工人、生产车间、工序、品名及报工日期范围，可勾选多条批量删除或批量修改品名。</p>
 
     <div class="list-head">
       <h3>报工明细</h3>
@@ -573,25 +576,27 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
         <thead>
           <tr>
             <th style="width:44px"><input type="checkbox" id="rlAll" onclick="toggleAllReports(this.checked)"></th>
-            <th>报工日期</th>
+            <th>工人</th>
             <th>生产车间</th>
             <th>工序</th>
-            <th>工人</th>
             <th>品名</th>
+            <th>报工日期</th>
             <th class="num">板数</th>
             <th class="num">每板/每斗</th>
             <th class="num">余数</th>
             <th class="num">总数量</th>
             <th class="num">工价</th>
             <th class="num">金额</th>
+            <th>备注</th>
           </tr>
           <tr class="filter-row">
             <th></th>
-            <th><div class="date-range"><input type="date" id="rl-from" onchange="renderReportList()"><input type="date" id="rl-to" onchange="renderReportList()"></div></th>
+            <th><select id="rl-worker" onchange="renderReportList()"></select></th>
             <th><div class="msel" id="rl-dept"></div></th>
             <th><select id="rl-proc" onchange="renderReportList()"></select></th>
-            <th><select id="rl-worker" onchange="renderReportList()"></select></th>
             <th><select id="rl-name" onchange="renderReportList()"></select></th>
+            <th><div class="date-range"><input type="date" id="rl-from" onchange="renderReportList()"><input type="date" id="rl-to" onchange="renderReportList()"></div></th>
+            <th></th>
             <th></th>
             <th></th>
             <th></th>
@@ -771,6 +776,7 @@ let workerEditIndex = null;
 let deptEditIndex = null;
 let procEditIndex = null;
 let workerHasCloudOrd = false; // 云端 worker_base 是否已存在 ord 列（不存在则降级：本地排序、写云端时剥离 ord）
+let reportHasCloudRemark = false; // 云端 report 表是否已存在 remark 列（不存在则剥离 remark，避免写入报错）
 let rpDept = null;
 let rpWorker = null;
 let rpEditIndex = null;
@@ -801,7 +807,12 @@ function saveStore(key, val){
 /* ---------- Supabase 云端读写 ---------- */
 async function cloudUpsert(kind, row){
   if(!db) return;
-  const { error } = await db.from(CLOUD_TABLE[kind]).upsert(row);
+  let payload = row;
+  if(kind === 'report' && !reportHasCloudRemark){
+    const {remark, ...rest} = row;
+    payload = rest;
+  }
+  const { error } = await db.from(CLOUD_TABLE[kind]).upsert(payload);
   if(error) toast('云端保存失败：' + error.message, 'warn');
 }
 
@@ -830,6 +841,15 @@ async function probeWorkerCloudOrd(){
       workerHasCloudOrd = true;
       if(workerRows.length) syncWorkerCloud();
     }
+  }catch(e){}
+}
+
+// 探测云端 report 表是否已有 remark（备注）列；有则正常写入备注，无则先仅存本地
+async function probeReportCloudRemark(){
+  if(!db || reportHasCloudRemark) return;
+  try{
+    const { error } = await db.from('report').select('remark').limit(1);
+    if(!error) reportHasCloudRemark = true;
   }catch(e){}
 }
 
@@ -868,7 +888,8 @@ async function syncFromCloud(){
       reportRows = r.data.map(x => ({
         id: x.id, date: x.date, dept: x.dept, worker: x.worker, name: x.name, proc: x.proc,
         plates: Number(x.plates) || 0, per: Number(x.per) || 0, rest: Number(x.rest) || 0,
-        total: Number(x.total) || 0, price: Number(x.price) || 0, amount: Number(x.amount) || 0
+        total: Number(x.total) || 0, price: Number(x.price) || 0, amount: Number(x.amount) || 0,
+        remark: x.remark || ''
       }));
     }else{
       reportRows = [];
@@ -1170,10 +1191,10 @@ function renderReportList(){
     if(from && r.date < from) return false;
     if(to && r.date > to) return false;
     return true;
-  }).sort((a, b) => a.r.date.localeCompare(b.r.date)
+  }).sort((a, b) => (a.r.worker || '').localeCompare(b.r.worker || '')
+    || (a.r.name || '').localeCompare(b.r.name || '')
+    || (a.r.date || '').localeCompare(b.r.date || '')
     || deptOrder(a.r.dept) - deptOrder(b.r.dept)
-    || a.r.worker.localeCompare(b.r.worker)
-    || a.r.name.localeCompare(b.r.name)
     || a.r.proc.localeCompare(b.r.proc));
 
   const visible = new Set(rows.map(x => x.r.id));
@@ -1182,26 +1203,28 @@ function renderReportList(){
   tbody.innerHTML = rows.length ? rows.map(({r}) => `
       <tr>
         <td><input type="checkbox" class="rl-check" value="${esc(r.id)}" ${rlSelected.has(r.id) ? 'checked' : ''} onchange="toggleReportSel(this)"></td>
-        <td>${esc(r.date)}</td>
+        <td>${esc(r.worker)}</td>
         <td><span class="tag">${esc(r.dept)}</span></td>
         <td><span class="tag">${esc(r.proc)}</span></td>
-        <td>${esc(r.worker)}</td>
         <td>${esc(r.name)}</td>
+        <td>${esc(r.date)}</td>
         <td class="num">${r.plates}</td>
         <td class="num">${r.per}</td>
         <td class="num">${r.rest}</td>
         <td class="num">${r.total}</td>
         <td class="num">${Number(r.price).toFixed(2)}</td>
         <td class="num money">${fmtMoney(r.amount)}</td>
+        <td>${esc(r.remark || '')}</td>
       </tr>`).join('')
-    : '<tr><td colspan="12"><div class="empty">没有符合条件的报工单。</div></td></tr>';
+    : '<tr><td colspan="13"><div class="empty">没有符合条件的报工单。</div></td></tr>';
 
   document.getElementById('rlHint').textContent = `共 ${rows.length} 条`;
-  rlExportRows = [['报工日期', '生产车间', '工序', '工人', '品名', '板数', '每板/每斗', '余数', '总数量', '工价', '金额']]
+  rlExportRows = [['工人', '生产车间', '工序', '品名', '报工日期', '板数', '每板/每斗', '余数', '总数量', '工价', '金额', '备注']]
     .concat(rows.map(x => {
       const r = x.r;
-      return [r.date, r.dept, r.proc, r.worker, r.name, r.plates, r.per, r.rest, r.total,
-        Math.round((Number(r.price) || 0) * 100) / 100, Math.round((Number(r.amount) || 0) * 100) / 100];
+      return [r.worker, r.dept, r.proc, r.name, r.date, r.plates, r.per, r.rest, r.total,
+        Math.round((Number(r.price) || 0) * 100) / 100, Math.round((Number(r.amount) || 0) * 100) / 100,
+        r.remark || ''];
     }));
   syncReportListSelection();
 }
@@ -2248,14 +2271,16 @@ function renderQuery(){
   const groupList = Object.keys(groups).map(k => groups[k]).sort(makeReportGroupCompare());
 
   const html = [];
-  let rowCount = 0, grandQty = 0;
+  let rowCount = 0, grandQty = 0, grandPlates = 0, grandRest = 0;
   queryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板/每斗', '总余数', '总数量']];
   groupList.forEach(g => {
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
-    let subQty = 0;
+    let subQty = 0, subPlates = 0, subRest = 0;
     dates.forEach(d => {
       rowCount++;
       subQty += d.total;
+      subPlates += d.plates;
+      subRest += d.rest;
       queryExportRows.push([g.worker, g.dept, g.proc, d.date, g.name, d.plates,
         d.perValues.size === 1 ? [...d.perValues][0] : '', d.rest, d.total]);
       html.push(`
@@ -2274,25 +2299,27 @@ function renderQuery(){
     html.push(`
       <tr class="sum-row">
         <td colspan="5">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
+        <td class="num"><strong>${subPlates}</strong></td>
         <td class="num">—</td>
-        <td class="num">—</td>
-        <td class="num">—</td>
+        <td class="num"><strong>${subRest}</strong></td>
         <td class="num"><strong>${subQty}</strong></td>
       </tr>`);
-    queryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, '', '', '', subQty]);
+    queryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, subPlates, '', subRest, subQty]);
     grandQty += subQty;
+    grandPlates += subPlates;
+    grandRest += subRest;
   });
 
   if(html.length){
     html.push(`
       <tr class="total-row">
         <td colspan="5">合计</td>
+        <td class="num">${grandPlates}</td>
         <td class="num">—</td>
-        <td class="num">—</td>
-        <td class="num">—</td>
+        <td class="num">${grandRest}</td>
         <td class="num">${grandQty}</td>
       </tr>`);
-    queryExportRows.push(['合计', '', '', '', '', '', '', '', grandQty]);
+    queryExportRows.push(['合计', '', '', '', '', grandPlates, '', grandRest, grandQty]);
   }
 
   document.getElementById('queryBody').innerHTML = html.length ? html.join('')
@@ -2349,12 +2376,43 @@ function renderSalary(){
     d.amount += Number(r.amount) || 0;
   });
 
-  const groupList = Object.keys(groups).map(k => groups[k]).sort(makeReportGroupCompare());
+  // 明细按工人分组排列：工人（先按所属车间序号、再按姓名）→ 车间 → 工序 → 品名
+  const groupCmp = makeReportGroupCompare();
+  const workerDeptOrd = {};
+  Object.keys(groups).forEach(k => {
+    const g = groups[k];
+    const o = deptOrder(g.dept);
+    if(!(g.worker in workerDeptOrd) || o < workerDeptOrd[g.worker]) workerDeptOrd[g.worker] = o;
+  });
+  const groupList = Object.keys(groups).map(k => groups[k]).sort((a, b) =>
+    (workerDeptOrd[a.worker] - workerDeptOrd[b.worker])
+    || (a.worker || '').localeCompare(b.worker || '')
+    || groupCmp(a, b));
 
   const html = [];
   let rowCount = 0, grandQty = 0, grandAmount = 0;
   salaryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板/每斗', '总余数', '总数量', '工价', '工资']];
+  let curWorker = null, workerQty = 0, workerAmount = 0;
+  function flushWorkerSubtotal(){
+    if(curWorker === null) return;
+    html.push(`
+      <tr class="worker-row">
+        <td colspan="5">工人小计：${esc(curWorker)}</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
+        <td class="num"><strong>${workerQty}</strong></td>
+        <td class="num">—</td>
+        <td class="num money"><strong>${fmtMoney(workerAmount)}</strong></td>
+      </tr>`);
+    salaryExportRows.push([curWorker, '', '', '工人小计', '', '', '', '', workerQty, '', Math.round(workerAmount * 100) / 100]);
+    curWorker = null;
+    workerQty = 0;
+    workerAmount = 0;
+  }
   groupList.forEach(g => {
+    if(curWorker !== null && g.worker !== curWorker) flushWorkerSubtotal();
+    curWorker = g.worker;
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
     let subQty = 0, subAmount = 0;
     dates.forEach(d => {
@@ -2392,9 +2450,12 @@ function renderSalary(){
         <td class="num money"><strong>${fmtMoney(subAmount)}</strong></td>
       </tr>`);
     salaryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, '', '', '', subQty, '', Math.round(subAmount * 100) / 100]);
+    workerQty += subQty;
+    workerAmount += subAmount;
     grandQty += subQty;
     grandAmount += subAmount;
   });
+  flushWorkerSubtotal();
 
   if(html.length){
     html.push(`
@@ -2451,10 +2512,15 @@ function reportDeptHtml(){
       ${DEPTS.map(d => {
         const wn = workerRows.filter(w => w.dept === d).length;
         const rn = reportRows.filter(r => r.dept === d).length;
+        const yester = dayStrOffset(-1);
+        const today = todayStr();
+        const yn = reportRows.filter(r => r.dept === d && r.date === yester).length;
+        const tn = reportRows.filter(r => r.dept === d && r.date === today).length;
         return `
         <button type="button" class="nav-card" data-dept="${esc(d)}" onclick="openReportWindow(this.dataset.dept)">
           <span class="nav-name">${esc(d)}</span>
-          <span class="nav-sub">${wn} 名工人</span>
+          <span class="nav-sub tight">${wn} 名工人</span>
+          <span class="nav-sub">昨日 ${yn} 条 · 今日 ${tn} 条</span>
           <span class="nav-meta">${rn} 条报工单 ›</span>
         </button>`;
       }).join('')}
@@ -2547,6 +2613,10 @@ function reportRecordHtml(dept, worker){
           <label>金额（元）</label>
           <input id="r-amount" readonly placeholder="0.00">
         </div>
+        <div class="field" style="grid-column:1/-1">
+          <label>备注</label>
+          <input id="r-remark" maxlength="200" placeholder="选填，如色号、批次等说明">
+        </div>
         <div class="form-actions" style="grid-column:1/-1">
           <span class="form-tip">总数量 = 板数 × 每板/每斗 + 余数；金额 = 总数量 × 工价</span>
           ${rpEditIndex === null ? '' : '<button type="button" class="btn ghost" onclick="cancelReportEdit()">取消修改</button>'}
@@ -2572,6 +2642,7 @@ function reportRecordHtml(dept, worker){
             <th class="num">总数量</th>
             <th class="num">工价</th>
             <th class="num">金额</th>
+            <th>备注</th>
             <th style="width:132px"></th>
           </tr>
         </thead>
@@ -2587,12 +2658,13 @@ function reportRecordHtml(dept, worker){
               <td class="num">${r.total}</td>
               <td class="num">${Number(r.price).toFixed(2)}</td>
               <td class="num money">${fmtMoney(r.amount)}</td>
+              <td>${esc(r.remark || '')}</td>
               <td class="num">
                 <button type="button" class="link-btn" onclick="editReport(${i})">修改</button>
                 <button type="button" class="link-btn" onclick="copyReport(${i})">复制</button>
                 <button type="button" class="link-btn del" onclick="delReport(${i})">删除</button>
               </td>
-            </tr>`).join('') : '<tr><td colspan="10"><div class="empty">该工人暂无报工单，请在上方表单新增。</div></td></tr>'}
+            </tr>`).join('') : '<tr><td colspan="11"><div class="empty">该工人暂无报工单，请在上方表单新增。</div></td></tr>'}
         </tbody>
       </table>
     </div>`;
@@ -2616,6 +2688,7 @@ function fillReportForm(r){
   const pel = document.getElementById('r-price');
   pel.dataset.rate = String(r.price);
   pel.value = Number(r.price).toFixed(2);
+  document.getElementById('r-remark').value = r.remark || '';
   calcReport();
 }
 
@@ -2634,6 +2707,7 @@ function saveReport(ev){
   const rest = restRaw === '' ? 0 : Number(restRaw);
   const rateRaw = document.getElementById('r-price').dataset.rate;
   const rate = Number(rateRaw);
+  const remark = document.getElementById('r-remark').value.trim();
 
   if(!date){ toast('请选择报工日期', 'warn'); return false; }
   if(!dept || !worker){ toast('请先选择车间和工人', 'warn'); return false; }
@@ -2645,7 +2719,7 @@ function saveReport(ev){
 
   const total = plates * per + rest;
   const amount = Math.round(total * rate * 100) / 100;
-  const rec = {id: rpEditIndex !== null ? reportRows[rpEditIndex].id : uid(), date, dept, worker, name, proc, plates, per, rest, total, price: rate, amount};
+  const rec = {id: rpEditIndex !== null ? reportRows[rpEditIndex].id : uid(), date, dept, worker, name, proc, plates, per, rest, total, price: rate, amount, remark};
 
   if(rpEditIndex !== null) reportRows[rpEditIndex] = rec;
   else reportRows.push(rec);
@@ -2819,6 +2893,8 @@ document.getElementById('s-from').value = monthStartStr();
 document.getElementById('s-to').value = todayStr();
 document.getElementById('pc-from').value = monthStartStr();
 document.getElementById('pc-to').value = todayStr();
+document.getElementById('rl-from').value = monthStartStr();
+document.getElementById('rl-to').value = todayStr();
 refreshProductCheckNames();
 refreshSalaryFilters();
 refreshQueryNames();
@@ -2835,6 +2911,8 @@ renderReportViewPanel();
 syncFromCloud();
 /* 探测云端 worker_base 是否已加 ord 列；有则启用云端序号同步（用户执行加列 SQL 后自动生效） */
 if(db) probeWorkerCloudOrd();
+/* 探测云端 report 表是否已加 remark（备注）列 */
+if(db) probeReportCloudRemark();
 
 /* 云端数据变动时自动刷新当前窗口（跨设备同步） */
 if(db){
