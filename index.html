@@ -859,15 +859,32 @@ async function probeReportCloudRemark(){
   }catch(e){}
 }
 
+/* Supabase 单次请求默认最多返回 1000 行，超出部分会被截断；此处分页循环拉取全部数据 */
+const CLOUD_PAGE_SIZE = 1000;
+async function fetchAllCloudRows(table, orderCol, ascending = true){
+  let all = [];
+  let from = 0;
+  while(true){
+    let q = db.from(table).select('*').order(orderCol, {ascending});
+    /* 追加 id 作为稳定次级排序，避免同值行在分页时重复或遗漏 */
+    if(orderCol !== 'id') q = q.order('id');
+    const { data, error } = await q.range(from, from + CLOUD_PAGE_SIZE - 1);
+    if(error) return {data: all, error};
+    all = all.concat(data || []);
+    if(!data || data.length < CLOUD_PAGE_SIZE) return {data: all, error: null};
+    from += CLOUD_PAGE_SIZE;
+  }
+}
+
 async function syncFromCloud(){
   if(!db) return;
   try{
     const [p, w, r, d, pr] = await Promise.all([
-      db.from('price_base').select('*').order('ord'),
-      db.from('worker_base').select('*').order('id'),
-      db.from('report').select('*').order('date', {ascending: false}),
-      db.from('dept_base').select('*').order('ord'),
-      db.from('proc_base').select('*').order('ord')
+      fetchAllCloudRows('price_base', 'ord'),
+      fetchAllCloudRows('worker_base', 'id'),
+      fetchAllCloudRows('report', 'date', false),
+      fetchAllCloudRows('dept_base', 'ord'),
+      fetchAllCloudRows('proc_base', 'ord')
     ]);
     const err = p.error || w.error || r.error;
     if(err) throw err;
