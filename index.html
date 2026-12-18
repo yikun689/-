@@ -561,7 +561,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   <!-- 报工单列表 -->
   <section class="panel" id="panel-reportlist">
     <h2 class="panel-title">报工单列表</h2>
-    <p class="panel-desc">按表头筛选工人、生产车间、工序、品名及报工日期范围，可勾选多条批量删除或批量修改品名。</p>
+    <p class="panel-desc">按表头筛选工人、生产车间、工序、品名及报工日期范围，可勾选多条批量删除、批量修改品名或批量修改备注。</p>
 
     <div class="list-head">
       <h3>报工明细</h3>
@@ -569,6 +569,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
         <span id="rlHint">共 0 条</span>
         <button type="button" class="btn ghost sm" onclick="exportReportList()">导出数据</button>
         <button type="button" class="btn ghost sm" id="rlRenameBtn" onclick="openRenameName()">批量改品名</button>
+        <button type="button" class="btn ghost sm" id="rlRemarkBtn" onclick="openRenameRemark()">批量改备注</button>
         <button type="button" class="btn primary sm" id="rlDelBtn" onclick="deleteSelectedReports()">删除选中(0)</button>
       </div>
     </div>
@@ -674,6 +675,19 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
     <div class="confirm-actions" style="margin-top:16px">
       <button type="button" class="btn ghost" onclick="closeRenameName()">取消</button>
       <button type="button" class="btn primary" onclick="applyRenameName()">确定修改</button>
+    </div>
+  </div>
+</div>
+
+<div id="remarkMask" class="confirm-mask">
+  <div class="confirm-box">
+    <p style="margin-bottom:10px">将选中报工单的备注改为：</p>
+    <input id="remarkInput" maxlength="200" autocomplete="off" placeholder="留空则清空备注（最多200字）"
+      style="width:100%;height:42px;border:1px solid #e3d7c6;border-radius:11px;padding:0 12px;font:inherit;font-size:13.5px"
+      onkeydown="if(event.key==='Enter') applyRenameRemark()">
+    <div class="confirm-actions" style="margin-top:16px">
+      <button type="button" class="btn ghost" onclick="closeRenameRemark()">取消</button>
+      <button type="button" class="btn primary" onclick="applyRenameRemark()">确定修改</button>
     </div>
   </div>
 </div>
@@ -1314,6 +1328,41 @@ function openRenameName(){
 
 function closeRenameName(){
   document.getElementById('renameMask').classList.remove('show');
+}
+
+function openRenameRemark(){
+  if(!rlSelected.size){ toast('请先勾选要修改备注的报工单', 'warn'); return; }
+  const input = document.getElementById('remarkInput');
+  input.value = '';
+  document.getElementById('remarkMask').classList.add('show');
+  setTimeout(() => input.focus(), 50);
+}
+
+function closeRenameRemark(){
+  document.getElementById('remarkMask').classList.remove('show');
+}
+
+async function applyRenameRemark(){
+  const input = document.getElementById('remarkInput');
+  const text = input.value.trim();
+  const n = rlSelected.size;
+  closeRenameRemark();
+  if(!await askConfirm(text
+    ? `确定将选中的 ${n} 条报工单的备注改为「${text}」吗？`
+    : `确定清空选中的 ${n} 条报工单的备注吗？`, '确定修改')) return;
+  const ids = new Set(rlSelected);
+  const updated = reportRows.filter(r => ids.has(r.id));
+  updated.forEach(r => {
+    r.remark = text;
+    cloudUpsert('report', r);
+  });
+  saveStore(REPORT_KEY, reportRows);
+  renderReportList();
+  renderReportPanel();
+  renderSalary();
+  renderQuery();
+  updateCount();
+  toast(text ? `已将 ${updated.length} 条报工单的备注改为「${text}」` : `已清空 ${updated.length} 条报工单的备注`);
 }
 
 async function applyRenameName(){
