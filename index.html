@@ -490,6 +490,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
             <th class="num">每板/每斗</th>
             <th class="num">总余数</th>
             <th class="num">总数量</th>
+            <th>备注</th>
           </tr>
         </thead>
         <tbody id="queryBody"></tbody>
@@ -2285,19 +2286,20 @@ function renderQuery(){
     const gk = [r.dept, r.worker, r.proc, r.name].join('\u0001');
     if(!groups[gk]) groups[gk] = {dept: r.dept, worker: r.worker, proc: r.proc, name: r.name, dates: {}};
     const g = groups[gk];
-    if(!g.dates[r.date]) g.dates[r.date] = {date: r.date, plates: 0, perValues: new Set(), rest: 0, total: 0};
+    if(!g.dates[r.date]) g.dates[r.date] = {date: r.date, plates: 0, perValues: new Set(), rest: 0, total: 0, remarks: new Set()};
     const d = g.dates[r.date];
     d.plates += Number(r.plates) || 0;
     d.perValues.add(Number(r.per) || 0);
     d.rest += Number(r.rest) || 0;
     d.total += Number(r.total) || 0;
+    if(r.remark && String(r.remark).trim()) d.remarks.add(String(r.remark).trim());
   });
 
   const groupList = Object.keys(groups).map(k => groups[k]).sort(makeReportGroupCompare());
 
   const html = [];
   let rowCount = 0, grandQty = 0, grandPlates = 0, grandRest = 0;
-  queryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板/每斗', '总余数', '总数量']];
+  queryExportRows = [['工人', '生产车间', '工序', '报工日期', '品名', '总板数', '每板/每斗', '总余数', '总数量', '备注']];
   groupList.forEach(g => {
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
     let subQty = 0, subPlates = 0, subRest = 0;
@@ -2306,8 +2308,9 @@ function renderQuery(){
       subQty += d.total;
       subPlates += d.plates;
       subRest += d.rest;
+      const remarkText = [...d.remarks].join('；');
       queryExportRows.push([g.worker, g.dept, g.proc, d.date, g.name, d.plates,
-        d.perValues.size === 1 ? [...d.perValues][0] : '', d.rest, d.total]);
+        d.perValues.size === 1 ? [...d.perValues][0] : '', d.rest, d.total, remarkText]);
       html.push(`
       <tr>
         <td>${esc(g.worker)}</td>
@@ -2319,6 +2322,7 @@ function renderQuery(){
         <td class="num">${d.perValues.size === 1 ? [...d.perValues][0] : '—'}</td>
         <td class="num">${d.rest}</td>
         <td class="num">${d.total}</td>
+        <td>${esc(remarkText)}</td>
       </tr>`);
     });
     html.push(`
@@ -2328,8 +2332,9 @@ function renderQuery(){
         <td class="num">—</td>
         <td class="num"><strong>${subRest}</strong></td>
         <td class="num"><strong>${subQty}</strong></td>
+        <td></td>
       </tr>`);
-    queryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, subPlates, '', subRest, subQty]);
+    queryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, subPlates, '', subRest, subQty, '']);
     grandQty += subQty;
     grandPlates += subPlates;
     grandRest += subRest;
@@ -2343,12 +2348,13 @@ function renderQuery(){
         <td class="num">—</td>
         <td class="num">${grandRest}</td>
         <td class="num">${grandQty}</td>
+        <td></td>
       </tr>`);
-    queryExportRows.push(['合计', '', '', '', '', grandPlates, '', grandRest, grandQty]);
+    queryExportRows.push(['合计', '', '', '', '', grandPlates, '', grandRest, grandQty, '']);
   }
 
   document.getElementById('queryBody').innerHTML = html.length ? html.join('')
-    : '<tr><td colspan="9"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
+    : '<tr><td colspan="10"><div class="empty">没有符合条件的报工记录。</div></td></tr>';
   document.getElementById('qHint').textContent = `共 ${rowCount} 行明细 · 总数量 ${grandQty}`;
 }
 
