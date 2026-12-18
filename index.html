@@ -2445,11 +2445,14 @@ function renderSalary(){
     if(curWorker !== null && g.worker !== curWorker) flushWorkerSubtotal();
     curWorker = g.worker;
     const dates = Object.keys(g.dates).map(k => g.dates[k]).sort((a, b) => a.date.localeCompare(b.date));
-    let subQty = 0, subAmount = 0;
+    let subQty = 0, subAmount = 0, subPlates = 0;
+    const subPerValues = new Set();
     dates.forEach(d => {
       rowCount++;
       subQty += d.total;
       subAmount += d.amount;
+      subPlates += d.plates;
+      d.perValues.forEach(v => subPerValues.add(v));
       salaryExportRows.push([g.worker, g.dept, g.proc, d.date, g.name, d.plates,
         d.perValues.size === 1 ? [...d.perValues][0] : '',
         d.rest, d.total,
@@ -2470,17 +2473,18 @@ function renderSalary(){
         <td class="num money">${fmtMoney(d.amount)}</td>
       </tr>`);
     });
+    const subPerText = subPerValues.size === 1 ? [...subPerValues][0] : '';
     html.push(`
       <tr class="sum-row">
         <td colspan="5">小计：${esc(g.worker)} · ${esc(g.dept)} · ${esc(g.proc)} · ${esc(g.name)}</td>
-        <td class="num">—</td>
-        <td class="num">—</td>
+        <td class="num"><strong>${subPlates}</strong></td>
+        <td class="num">${subPerText === '' ? '—' : subPerText}</td>
         <td class="num">—</td>
         <td class="num"><strong>${subQty}</strong></td>
         <td class="num">—</td>
         <td class="num money"><strong>${fmtMoney(subAmount)}</strong></td>
       </tr>`);
-    salaryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, '', '', '', subQty, '', Math.round(subAmount * 100) / 100]);
+    salaryExportRows.push([g.worker, g.dept, g.proc, '小计', g.name, subPlates, subPerText, '', subQty, '', Math.round(subAmount * 100) / 100]);
     workerQty += subQty;
     workerAmount += subAmount;
     grandQty += subQty;
