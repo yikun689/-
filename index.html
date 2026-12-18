@@ -2062,9 +2062,12 @@ function preselectLastReportName(){
   if(!list.length) return;
   let last = list[0];
   list.forEach(r => { if((r.date || '') >= (last.date || '')) last = r; });
-  const sel = document.getElementById('r-name');
-  if(sel && [...sel.options].some(o => o.value === last.name)){
-    sel.value = last.name;
+  const input = document.getElementById('r-name');
+  if(!input) return;
+  const fixedProc = workerProcFor(rpDept, rpWorker);
+  const exists = priceRows.some(p => p.name === last.name && (!fixedProc || p.proc === fixedProc));
+  if(exists){
+    input.value = last.name;
     refreshReportProcs();
   }
 }
@@ -2077,10 +2080,12 @@ function workerProcFor(dept, worker){
 function refreshReportNames(){
   const fixedProc = workerProcFor(rpDept, rpWorker);
   const names = [...new Set(priceRows.filter(p => !fixedProc || p.proc === fixedProc).map(p => p.name))];
-  const sel = document.getElementById('r-name');
-  sel.innerHTML = names.length
-    ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
-    : `<option value="">（${fixedProc ? '该工序暂无可用品名' : '请先维护工价表'}）</option>`;
+  const list = document.getElementById('r-name-list');
+  const input = document.getElementById('r-name');
+  if(list) list.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+  if(input) input.placeholder = names.length
+    ? '输入关键字快速查找品名'
+    : (fixedProc ? '该工序暂无可用品名' : '请先维护工价表');
   refreshReportProcs();
 }
 
@@ -2672,7 +2677,9 @@ function reportRecordHtml(dept, worker){
         </div>
         <div class="field">
           <label>品名</label>
-          <select id="r-name" onchange="onReportNameChange()"></select>
+          <input id="r-name" list="r-name-list" autocomplete="off" placeholder="输入关键字快速查找品名"
+            oninput="onReportNameChange()" onchange="onReportNameChange()">
+          <datalist id="r-name-list"></datalist>
         </div>
         <div class="field">
           <label>工序</label>
@@ -2762,13 +2769,7 @@ function reportRecordHtml(dept, worker){
 function fillReportForm(r){
   if(!r) return;
   document.getElementById('r-date').value = r.date;
-  const nameSel = document.getElementById('r-name');
-  if(![...nameSel.options].some(o => o.value === r.name)){
-    const o = document.createElement('option');
-    o.value = r.name; o.textContent = r.name;
-    nameSel.appendChild(o);
-  }
-  nameSel.value = r.name;
+  document.getElementById('r-name').value = r.name;
   refreshReportProcs();
   document.getElementById('r-proc').value = r.proc;
   document.getElementById('r-plates').value = r.plates;
@@ -2801,6 +2802,10 @@ function saveReport(ev){
   if(!date){ toast('请选择报工日期', 'warn'); return false; }
   if(!dept || !worker){ toast('请先选择车间和工人', 'warn'); return false; }
   if(!name || !proc){ toast('请选择品名和工序', 'warn'); return false; }
+  const fixedProc = workerProcFor(rpDept, rpWorker);
+  const nameKnown = priceRows.some(p => p.name === name && (!fixedProc || p.proc === fixedProc))
+    || reportRows.some(r => r.name === name);
+  if(!nameKnown){ toast('品名不存在，请从下拉建议中选择', 'warn'); return false; }
   if(platesRaw === '' || !Number.isInteger(plates) || plates < 0){ toast('板数需录入整数', 'warn'); return false; }
   if(perRaw === '' || !Number.isInteger(per) || per < 0){ toast('每板/每斗需录入整数', 'warn'); return false; }
   if(!Number.isInteger(rest)){ toast('余数需录入整数（可为负数）', 'warn'); return false; }
