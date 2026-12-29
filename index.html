@@ -559,10 +559,23 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   </section>
   </section>
 
-  <!-- 销售模块（一级菜单：二级入口卡片） -->
+  <!-- 销售模块（一级菜单：二级菜单入口） -->
   <section class="panel" id="panel-sales">
     <h2 class="panel-title">销售模块</h2>
-    <p class="panel-desc">销售业务按「新增订单 → 维护明细」流程管理，入口在独立窗口中打开。</p>
+    <p class="panel-desc">销售业务按「新增订单 → 维护明细」流程管理，单击入口在新窗口中打开二级菜单。</p>
+    <div class="nav-grid">
+      <button type="button" class="nav-card" onclick="openBaseWindow('saleshome')">
+        <span class="nav-name">销售模块</span>
+        <span class="nav-sub">新增销售订单 · 订单列表 · 订单明细</span>
+        <span class="nav-meta">进入二级菜单 ›</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 销售模块二级菜单（二级窗口） -->
+  <section class="panel" id="panel-saleshome">
+    <h2 class="panel-title">销售模块</h2>
+    <p class="panel-desc">单击下方入口，将在新窗口中打开销售订单管理。</p>
     <div class="nav-grid">
       <button type="button" class="nav-card" onclick="openSalesWindow('#soFormCard')">
         <span class="nav-name">新增销售订单</span>
@@ -1435,6 +1448,9 @@ function updateCount(){
   else if(STANDALONE === 'customeritem') chip.textContent = `共 ${customerItemRows.filter(it => it.customerId === curCustomerId).length} 条`;
   else if(STANDALONE === 'salesorder') chip.textContent = `共 ${salesItems.filter(it => it.orderId === curOrderId).length} 条`;
   else if(STANDALONE === 'salesmanage') chip.textContent = `共 ${salesOrders.length} 条`;
+  else if(STANDALONE === 'saleshome') chip.textContent = `共 ${salesOrders.length} 条订单`;
+  else if(STANDALONE === 'reporthome') chip.textContent = '共 4 个报表';
+  else if(STANDALONE === 'base') chip.textContent = '共 5 个基础表';
   else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工序表 ${procRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
@@ -1445,7 +1461,7 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesmanage','reportlist','prodcheck'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesmanage','saleshome','reporthome','reportlist','prodcheck'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -1461,6 +1477,10 @@ function setupMode(){
     document.getElementById('panel-salesitem').classList.add('active');
   }else if(STANDALONE === 'salesmanage'){
     document.getElementById('panel-salesmanage').classList.add('active');
+  }else if(STANDALONE === 'saleshome'){
+    document.getElementById('panel-saleshome').classList.add('active');
+  }else if(STANDALONE === 'reporthome'){
+    document.getElementById('panel-reportview').classList.add('active');
   }else if(STANDALONE === 'query'){
     document.getElementById('panel-reportview').classList.add('active');
     queryOpen = true;
@@ -1479,13 +1499,25 @@ function setupMode(){
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesmanage:'销售订单', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesmanage:'销售订单', saleshome:'销售模块', reporthome:'报表查看', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
 
 /* ---------- 基础数据维护（一级菜单） ---------- */
 function baseHomeHtml(){
+  if(STANDALONE !== 'base'){
+    return `
+      <h2 class="panel-title">基础数据维护</h2>
+      <p class="panel-desc">单击入口，将在新窗口中打开全部基础表的二级菜单。</p>
+      <div class="nav-grid">
+        <button type="button" class="nav-card" onclick="openBaseWindow('base')">
+          <span class="nav-name">基础数据维护</span>
+          <span class="nav-sub">生产车间基础表 · 工序基础表 · 产品工序工价基础表 · 车间工人基础表 · 客户价目表</span>
+          <span class="nav-meta">进入二级菜单 ›</span>
+        </button>
+      </div>`;
+  }
   return `
     <h2 class="panel-title">基础数据维护</h2>
     <p class="panel-desc">单击下方任一基础表，将在新窗口中打开维护界面。</p>
@@ -1542,6 +1574,18 @@ function refreshBaseHome(){
 
 /* ---------- 报表查看（一级菜单） ---------- */
 function reportViewHomeHtml(){
+  if(STANDALONE !== 'reporthome'){
+    return `
+      <h2 class="panel-title">报表查看</h2>
+      <p class="panel-desc">单击入口，将在新窗口中打开全部报表的二级菜单。</p>
+      <div class="nav-grid">
+        <button type="button" class="nav-card" onclick="openBaseWindow('reporthome')">
+          <span class="nav-name">报表查看</span>
+          <span class="nav-sub">车间产量汇总表 · 工资表 · 报工单列表 · 产品数量核对表</span>
+          <span class="nav-meta">进入二级菜单 ›</span>
+        </button>
+      </div>`;
+  }
   return `
     <h2 class="panel-title">报表查看</h2>
     <p class="panel-desc">单击下方报表，将在新窗口中打开。</p>
