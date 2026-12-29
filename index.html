@@ -1671,8 +1671,10 @@ function savePrice(ev){
   if(perRaw === '' || !Number.isInteger(per) || per < 0){ toast('请填写正确的每板/每斗（整数）', 'warn'); return false; }
   if(raw === '' || !isFinite(price) || price < 0){ toast('请填写正确的工价', 'warn'); return false; }
 
-  const dup = priceRows.some((r, i) => r.name === name && r.proc === proc && i !== editIndex);
-  if(dup){ toast('该品名和工序已存在，不能重复添加', 'warn'); return false; }
+  /* 重复校验：相同品名 + 工序 + 每板/每斗 只允许一条，允许同品名同工序配置不同每板/每斗 */
+  const dup = priceRows.some((r, i) => i !== editIndex && r.name === name && r.proc === proc
+    && (Number(r.per) || 0) === per);
+  if(dup){ toast('该品名 + 工序 + 每板/每斗 已存在，不能重复添加', 'warn'); return false; }
 
   const item = {id: editIndex !== null ? priceRows[editIndex].id : uid(), name, proc, per, price: Math.round(price * 100) / 100};
   if(editIndex !== null){
