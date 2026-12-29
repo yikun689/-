@@ -790,12 +790,12 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
     <h2 class="panel-title">销售订单</h2>
     <p class="panel-desc">销售订单按「新增订单 → 维护明细」流程管理，各入口在独立窗口中打开。</p>
     <div class="nav-grid">
-      <button type="button" class="nav-card" onclick="openSalesWindow('salesnew')">
+      <button type="button" class="nav-card" onclick="openSalesWindow('#soFormCard')">
         <span class="nav-name">新增销售订单</span>
         <span class="nav-sub">订单号自动编号 · 客户名称 · 订单日期 · 备注</span>
         <span class="nav-meta">登记订单表头 ›</span>
       </button>
-      <button type="button" class="nav-card" onclick="openSalesWindow('saleslist')">
+      <button type="button" class="nav-card" onclick="openSalesWindow('#soListBlock')">
         <span class="nav-name">销售订单列表</span>
         <span class="nav-sub">查看订单 · 维护明细 · 修改 · 删除</span>
         <span class="nav-meta" id="soCountMeta">共 0 条订单 ›</span>
@@ -803,12 +803,12 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
     </div>
   </section>
 
-  <!-- 新增销售订单（二级窗口） -->
-  <section class="panel" id="panel-salesnew">
-    <h2 class="panel-title">新增销售订单</h2>
-    <p class="panel-desc">订单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号，客户取自客户价目表。</p>
+  <!-- 销售订单（二级窗口：新增表单 + 订单列表同窗口） -->
+  <section class="panel" id="panel-salesmanage">
+    <h2 class="panel-title">销售订单</h2>
+    <p class="panel-desc">订单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号；点击列表中的「维护明细」在新窗口录入品名、单价、数量与发货信息。</p>
 
-    <div class="form-card">
+    <div class="form-card" id="soFormCard">
       <h3 id="soFormTitle">新增销售订单<span>订单号自动生成</span></h3>
       <form id="soForm" class="form-grid" onsubmit="return saveSalesOrder(event)">
         <div class="field">
@@ -828,38 +828,34 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
           <input id="so-remark" maxlength="200" placeholder="选填">
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">保存后可在「销售订单列表」中维护该订单的明细</span>
+          <span class="form-tip">保存后下方列表实时刷新，可继续维护该订单的明细</span>
           <button type="button" class="btn ghost" id="soCancelBtn" style="display:none" onclick="cancelSalesOrderEdit()">取消修改</button>
-          <button type="button" class="btn ghost" onclick="openSalesWindow('saleslist')">查看订单列表</button>
           <button type="submit" class="btn primary" id="soSubmitBtn">保存销售订单</button>
         </div>
       </form>
     </div>
-  </section>
 
-  <!-- 销售订单列表（二级窗口） -->
-  <section class="panel" id="panel-saleslist">
-    <h2 class="panel-title">销售订单列表</h2>
-    <p class="panel-desc">点击「维护明细」在新窗口录入该订单的品名、单价、数量与发货信息。</p>
-    <div class="list-head">
-      <h3>销售订单列表</h3>
-      <span id="soHint">共 0 条</span>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th style="width:80px">序号</th>
-            <th>订单号</th>
-            <th>客户名称</th>
-            <th>订单日期</th>
-            <th>备注</th>
-            <th class="num">明细条数</th>
-            <th style="width:200px"></th>
-          </tr>
-        </thead>
-        <tbody id="soBody"></tbody>
-      </table>
+    <div id="soListBlock">
+      <div class="list-head">
+        <h3>销售订单列表</h3>
+        <span id="soHint">共 0 条</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">序号</th>
+              <th>订单号</th>
+              <th>客户名称</th>
+              <th>订单日期</th>
+              <th>备注</th>
+              <th class="num">明细条数</th>
+              <th style="width:200px"></th>
+            </tr>
+          </thead>
+          <tbody id="soBody"></tbody>
+        </table>
+      </div>
     </div>
   </section>
 
@@ -1411,8 +1407,7 @@ function updateCount(){
   else if(STANDALONE === 'customer') chip.textContent = `共 ${customerRows.length} 条`;
   else if(STANDALONE === 'customeritem') chip.textContent = `共 ${customerItemRows.filter(it => it.customerId === curCustomerId).length} 条`;
   else if(STANDALONE === 'salesorder') chip.textContent = `共 ${salesItems.filter(it => it.orderId === curOrderId).length} 条`;
-  else if(STANDALONE === 'saleslist') chip.textContent = `共 ${salesOrders.length} 条`;
-  else if(STANDALONE === 'salesnew') chip.textContent = '新增';
+  else if(STANDALONE === 'salesmanage') chip.textContent = `共 ${salesOrders.length} 条`;
   else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工序表 ${procRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
@@ -1423,7 +1418,7 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesnew','saleslist','reportlist','prodcheck'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesmanage','reportlist','prodcheck'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -1437,10 +1432,8 @@ function setupMode(){
     document.getElementById('panel-report').classList.add('active');
   }else if(STANDALONE === 'salesorder'){
     document.getElementById('panel-salesitem').classList.add('active');
-  }else if(STANDALONE === 'salesnew'){
-    document.getElementById('panel-salesnew').classList.add('active');
-  }else if(STANDALONE === 'saleslist'){
-    document.getElementById('panel-saleslist').classList.add('active');
+  }else if(STANDALONE === 'salesmanage'){
+    document.getElementById('panel-salesmanage').classList.add('active');
   }else if(STANDALONE === 'query'){
     document.getElementById('panel-reportview').classList.add('active');
     queryOpen = true;
@@ -1459,7 +1452,7 @@ function setupMode(){
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesnew:'新增销售订单', saleslist:'销售订单列表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesmanage:'销售订单', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -2674,14 +2667,14 @@ function renderSales(){
   renderSalesItems();
 }
 
-function openSalesWindow(kind){
+function openSalesWindow(hash){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=' + kind + '&_t=' + Date.now() + authQuery(), '_blank', 'width=980,height=820');
+  window.open(base + '?table=salesmanage&_t=' + Date.now() + authQuery() + (hash || ''), '_blank', 'width=980,height=860');
 }
 
 function openSalesEditWindow(id){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=salesnew&eid=' + encodeURIComponent(id) + '&_t=' + Date.now() + authQuery(), '_blank', 'width=980,height=820');
+  window.open(base + '?table=salesmanage&eid=' + encodeURIComponent(id) + '&_t=' + Date.now() + authQuery() + '#soFormCard', '_blank', 'width=980,height=860');
 }
 
 function editSalesOrderById(id){
@@ -3886,7 +3879,7 @@ document.getElementById('rl-from').value = monthStartStr();
 document.getElementById('rl-to').value = todayStr();
 document.getElementById('c-date').value = todayStr();
 document.getElementById('so-date').value = todayStr();
-if(STANDALONE === 'salesnew' && QS.get('eid')) editSalesOrderById(QS.get('eid'));
+if(STANDALONE === 'salesmanage' && QS.get('eid')) editSalesOrderById(QS.get('eid'));
 refreshProductCheckNames();
 refreshSalaryFilters();
 refreshQueryNames();
