@@ -793,11 +793,6 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
       <button type="button" class="nav-card" onclick="openSalesWindow('#soFormCard')">
         <span class="nav-name">新增销售订单</span>
         <span class="nav-sub">订单号自动编号 · 客户名称 · 订单日期 · 备注</span>
-        <span class="nav-meta">登记订单表头 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openSalesWindow('#soListBlock')">
-        <span class="nav-name">销售订单列表</span>
-        <span class="nav-sub">查看订单 · 维护明细 · 修改 · 删除</span>
         <span class="nav-meta" id="soCountMeta">共 0 条订单 ›</span>
       </button>
     </div>
@@ -873,8 +868,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
         </div>
         <div class="field">
           <label>客户品名</label>
-          <input id="si-name" list="si-name-list" autocomplete="off" placeholder="输入关键字查找客户品名" oninput="onSalesItemNameChange()">
-          <datalist id="si-name-list"></datalist>
+          <select id="si-name" onchange="onSalesItemNameChange()"></select>
         </div>
         <div class="field">
           <label>单位</label>
@@ -2759,10 +2753,14 @@ function openSalesItemsWindow(id){
 }
 
 function refreshSalesItemNames(order){
-  const list = document.getElementById('si-name-list');
-  if(!list) return;
+  const sel = document.getElementById('si-name');
+  if(!sel) return;
+  const cur = sel.value;
   const names = [...new Set(customerItemRows.filter(it => it.customerId === order.customerId).map(it => it.name))];
-  list.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+  sel.innerHTML = names.length
+    ? '<option value="">请选择客户品名</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    : '<option value="">该客户暂无价目明细，请先维护客户价目表</option>';
+  if(names.includes(cur)) sel.value = cur;
 }
 
 function renderSalesItems(){
@@ -2836,6 +2834,9 @@ function saveSalesItem(ev){
   const status = document.getElementById('si-status').value || '未发货';
   const remark = document.getElementById('si-remark').value.trim();
   if(!name){ toast('请选择客户品名', 'warn'); return false; }
+  if(!customerItemRows.some(it => it.customerId === order.customerId && it.name === name)){
+    toast('客户品名必须取自该客户的价目表', 'warn'); return false;
+  }
   if(priceRaw === '' || !isFinite(price) || price < 0){ toast('请填写正确的单价', 'warn'); return false; }
   if(qtyRaw === '' || !isFinite(qty) || qty <= 0){ toast('请填写正确的数量', 'warn'); return false; }
   const amount = Math.round(price * qty * 100) / 100;
