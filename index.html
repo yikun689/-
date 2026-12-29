@@ -937,6 +937,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
         </div>
         <div class="form-actions" style="grid-column:1/-1">
           <span class="form-tip">金额 = 单价 × 数量，自动计算并保留两位小数</span>
+          <button type="button" class="btn ghost" id="siCancelBtn" style="display:none" onclick="cancelSalesItemEdit()">取消修改</button>
           <button type="submit" class="btn primary">保存明细</button>
         </div>
       </form>
@@ -959,7 +960,7 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
             <th>发货日期</th>
             <th>行状态</th>
             <th>备注</th>
-            <th style="width:100px"></th>
+            <th style="width:140px"></th>
           </tr>
         </thead>
         <tbody id="siBody"></tbody>
@@ -1153,6 +1154,7 @@ let salesOrders = [];
 let salesItems = [];
 let curOrderId = null;
 let soEditIndex = null;
+let siEditId = null;
 let editIndex = null;
 let workerEditIndex = null;
 let deptEditIndex = null;
@@ -2859,7 +2861,10 @@ function renderSalesItems(){
       <td>${esc(it.shipDate || '')}</td>
       <td>${esc(it.status || '')}</td>
       <td>${esc(it.remark || '')}</td>
-      <td class="num"><button type="button" class="link-btn del" onclick="delSalesItem('${esc(it.id)}')">删除</button></td>
+      <td class="num">
+        <button type="button" class="link-btn" onclick="editSalesItem('${esc(it.id)}')">修改</button>
+        <button type="button" class="link-btn del" onclick="delSalesItem('${esc(it.id)}')">删除</button>
+      </td>
     </tr>`).join('') : '<tr><td colspan="10"><div class="empty">该订单暂无明细，请在上方添加。</div></td></tr>';
   document.getElementById('siHint').textContent = `共 ${list.length} 条`;
   document.getElementById('si-no').value = list.length + 1;
@@ -2889,6 +2894,50 @@ function calcSalesItem(){
   document.getElementById('si-amount').value = isFinite(amount) ? amount.toFixed(2) : '0.00';
 }
 
+function setSalesItemMode(editing){
+  document.getElementById('soItemFormTitle').firstChild.textContent = editing ? '修改明细' : '新增明细';
+  document.getElementById('siCancelBtn').style.display = editing ? '' : 'none';
+}
+
+function clearSalesItemForm(){
+  document.getElementById('si-name').value = '';
+  document.getElementById('si-unit').value = '';
+  document.getElementById('si-price').value = '';
+  document.getElementById('si-qty').value = '';
+  document.getElementById('si-amount').value = '';
+  document.getElementById('si-shipdate').value = '';
+  document.getElementById('si-status').value = '未发货';
+  document.getElementById('si-remark').value = '';
+}
+
+function editSalesItem(id){
+  const it = salesItems.find(x => x.id === id);
+  if(!it) return;
+  const order = salesOrders.find(o => o.id === curOrderId);
+  if(!order) return;
+  siEditId = id;
+  refreshSalesItemNames(order);
+  document.getElementById('si-name').value = it.name;
+  document.getElementById('si-unit').value = it.unit || '';
+  document.getElementById('si-price').value = (Number(it.price) || 0).toFixed(2);
+  document.getElementById('si-qty').value = it.qty;
+  document.getElementById('si-amount').value = (Number(it.amount) || 0).toFixed(2);
+  document.getElementById('si-shipdate').value = it.shipDate || '';
+  document.getElementById('si-status').value = it.status || '未发货';
+  document.getElementById('si-remark').value = it.remark || '';
+  const sameOrder = salesItems.filter(x => x.orderId === curOrderId);
+  document.getElementById('si-no').value = sameOrder.findIndex(x => x.id === id) + 1;
+  setSalesItemMode(true);
+  document.getElementById('si-name').focus();
+}
+
+function cancelSalesItemEdit(){
+  siEditId = null;
+  setSalesItemMode(false);
+  clearSalesItemForm();
+  renderSalesItems();
+}
+
 function saveSalesItem(ev){
   ev.preventDefault();
   const order = salesOrders.find(o => o.id === curOrderId);
@@ -2909,24 +2958,31 @@ function saveSalesItem(ev){
   if(priceRaw === '' || !isFinite(price) || price < 0){ toast('请填写正确的单价', 'warn'); return false; }
   if(qtyRaw === '' || !isFinite(qty) || qty <= 0){ toast('请填写正确的数量', 'warn'); return false; }
   const amount = Math.round(price * qty * 100) / 100;
-  const item = {id: uid(), orderId: order.id, name, unit, price: Math.round(price * 100) / 100, qty, amount, shipDate, status, remark};
-  salesItems.push(item);
+  let item;
+  if(siEditId){
+    const idx = salesItems.findIndex(x => x.id === siEditId);
+    const old = idx >= 0 ? salesItems[idx] : null;
+    item = {
+      id: old ? old.id : uid(), orderId: order.id, name, unit,
+      price: Math.round(price * 100) / 100, qty, amount, shipDate, status, remark
+    };
+    if(idx >= 0) salesItems[idx] = item; else salesItems.push(item);
+  }else{
+    item = {id: uid(), orderId: order.id, name, unit, price: Math.round(price * 100) / 100, qty, amount, shipDate, status, remark};
+    salesItems.push(item);
+  }
   saveStore(SALES_ITEM_KEY, salesItems);
   cloudUpsert('salesitem', {
     id: item.id, order_id: item.orderId, name: item.name, unit: item.unit, price: item.price,
     qty: item.qty, amount: item.amount, ship_date: item.shipDate || null, status: item.status, remark: item.remark
   });
-  document.getElementById('si-name').value = '';
-  document.getElementById('si-unit').value = '';
-  document.getElementById('si-price').value = '';
-  document.getElementById('si-qty').value = '';
-  document.getElementById('si-amount').value = '';
-  document.getElementById('si-shipdate').value = '';
-  document.getElementById('si-status').value = '未发货';
-  document.getElementById('si-remark').value = '';
+  const wasEditing = !!siEditId;
+  siEditId = null;
+  setSalesItemMode(false);
+  clearSalesItemForm();
   renderSales();
   document.getElementById('si-name').focus();
-  toast('明细已保存');
+  toast(wasEditing ? '明细已修改' : '明细已保存');
   return false;
 }
 
@@ -2935,6 +2991,11 @@ async function delSalesItem(id){
   if(idx < 0) return;
   const item = salesItems[idx];
   if(!await askConfirm(`确定删除「${item.name}」这条订单明细吗？`)) return;
+  if(siEditId === id){
+    siEditId = null;
+    setSalesItemMode(false);
+    clearSalesItemForm();
+  }
   salesItems.splice(idx, 1);
   saveStore(SALES_ITEM_KEY, salesItems);
   cloudDelete('salesitem', item);
