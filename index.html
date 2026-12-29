@@ -795,6 +795,11 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
         <span class="nav-sub">订单号自动编号 · 客户名称 · 订单日期 · 备注</span>
         <span class="nav-meta" id="soCountMeta">共 0 条订单 ›</span>
       </button>
+      <button type="button" class="nav-card" onclick="openSalesWindow('#soDetailList')">
+        <span class="nav-name">销售订单明细</span>
+        <span class="nav-sub">订单号 · 客户 · 品名 · 单位 · 单价 · 数量 · 金额 · 发货日期 · 状态</span>
+        <span class="nav-meta" id="soItemCountMeta">共 0 条明细 ›</span>
+      </button>
     </div>
   </section>
 
@@ -849,6 +854,35 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
             </tr>
           </thead>
           <tbody id="soBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="soDetailList">
+      <div class="list-head">
+        <h3>销售订单明细</h3>
+        <span id="soDetailHint">共 0 条</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:70px">序号</th>
+              <th>订单号</th>
+              <th>客户名称</th>
+              <th>订单日期</th>
+              <th>客户品名</th>
+              <th>单位</th>
+              <th class="num">单价（元）</th>
+              <th class="num">数量</th>
+              <th class="num">金额（元）</th>
+              <th>发货日期</th>
+              <th>行状态</th>
+              <th>订单备注</th>
+              <th>明细备注</th>
+            </tr>
+          </thead>
+          <tbody id="soDetailBody"></tbody>
         </table>
       </div>
     </div>
@@ -2658,7 +2692,42 @@ function renderSales(){
   document.getElementById('soHint').textContent = `共 ${salesOrders.length} 条`;
   const soMeta = document.getElementById('soCountMeta');
   if(soMeta) soMeta.textContent = `共 ${salesOrders.length} 条订单 ›`;
+  renderSalesDetailList();
   renderSalesItems();
+}
+
+function renderSalesDetailList(){
+  const body = document.getElementById('soDetailBody');
+  if(!body) return;
+  const rows = [];
+  salesOrders.forEach(o => {
+    salesItems.filter(it => it.orderId === o.id).forEach(it => rows.push({order: o, item: it}));
+  });
+  const totals = rows.reduce((a, r) => {
+    a.qty += Number(r.item.qty) || 0;
+    a.amount += Number(r.item.amount) || 0;
+    return a;
+  }, {qty: 0, amount: 0});
+  body.innerHTML = rows.length ? rows.map((r, i) => `
+    <tr>
+      <td class="num">${i + 1}</td>
+      <td>${esc(r.order.no)}</td>
+      <td>${esc(r.order.customerName || '')}</td>
+      <td>${esc(r.order.date || '')}</td>
+      <td>${esc(r.item.name)}</td>
+      <td>${esc(r.item.unit || '')}</td>
+      <td class="num">${(Number(r.item.price) || 0).toFixed(2)}</td>
+      <td class="num">${r.item.qty}</td>
+      <td class="num money">${(Number(r.item.amount) || 0).toFixed(2)}</td>
+      <td>${esc(r.item.shipDate || '')}</td>
+      <td>${esc(r.item.status || '')}</td>
+      <td>${esc(r.order.remark || '')}</td>
+      <td>${esc(r.item.remark || '')}</td>
+    </tr>`).join('') : '<tr><td colspan="13"><div class="empty">暂无销售订单明细。</div></td></tr>';
+  const hint = document.getElementById('soDetailHint');
+  if(hint) hint.textContent = `共 ${rows.length} 条 · 数量合计 ${totals.qty} · 金额合计 ¥${totals.amount.toFixed(2)}`;
+  const meta = document.getElementById('soItemCountMeta');
+  if(meta) meta.textContent = `共 ${rows.length} 条明细 ›`;
 }
 
 function openSalesWindow(hash){
