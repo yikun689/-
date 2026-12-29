@@ -784,6 +784,140 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
     </div>
   </section>
   </section>
+
+  <!-- 销售订单 -->
+  <section class="panel" id="panel-sales">
+    <h2 class="panel-title">销售订单</h2>
+    <p class="panel-desc">表头登记订单号（按年月自动编号）与客户，点击「维护明细」在新窗口录入订单明细；品名、单位、单价取自客户价目表。</p>
+
+    <div class="form-card">
+      <h3 id="soFormTitle">新增销售订单<span>订单号自动生成</span></h3>
+      <form id="soForm" class="form-grid" onsubmit="return saveSalesOrder(event)">
+        <div class="field">
+          <label>订单号</label>
+          <input id="so-no" readonly placeholder="保存后自动生成">
+        </div>
+        <div class="field">
+          <label>客户名称</label>
+          <select id="so-customer"></select>
+        </div>
+        <div class="field">
+          <label>订单日期</label>
+          <input id="so-date" type="date">
+        </div>
+        <div class="field">
+          <label>备注</label>
+          <input id="so-remark" maxlength="200" placeholder="选填">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">订单号 = 年月（YYYYMM）+ 3 位流水号；客户取自已维护的客户价目表</span>
+          <button type="button" class="btn ghost" id="soCancelBtn" style="display:none" onclick="cancelSalesOrderEdit()">取消修改</button>
+          <button type="submit" class="btn primary" id="soSubmitBtn">保存销售订单</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>销售订单列表</h3>
+      <span id="soHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:80px">序号</th>
+            <th>订单号</th>
+            <th>客户名称</th>
+            <th>订单日期</th>
+            <th>备注</th>
+            <th class="num">明细条数</th>
+            <th style="width:200px"></th>
+          </tr>
+        </thead>
+        <tbody id="soBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 销售订单明细（二级窗口） -->
+  <section class="panel" id="panel-salesitem">
+    <h2 class="panel-title" id="soItemPageTitle">订单明细</h2>
+    <p class="panel-desc" id="soItemDesc">—</p>
+
+    <div class="form-card">
+      <h3 id="soItemFormTitle">新增明细<span>选择客户品名自动带出单位与单价</span></h3>
+      <form id="soItemForm" class="form-grid" onsubmit="return saveSalesItem(event)">
+        <div class="field">
+          <label>序号</label>
+          <input id="si-no" readonly aria-label="序号（自动生成）">
+        </div>
+        <div class="field">
+          <label>客户品名</label>
+          <input id="si-name" list="si-name-list" autocomplete="off" placeholder="输入关键字查找客户品名" oninput="onSalesItemNameChange()">
+          <datalist id="si-name-list"></datalist>
+        </div>
+        <div class="field">
+          <label>单位</label>
+          <input id="si-unit" readonly placeholder="按客户价目表带出">
+        </div>
+        <div class="field">
+          <label>单价（元）</label>
+          <input id="si-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="calcSalesItem()">
+        </div>
+        <div class="field">
+          <label>数量</label>
+          <input id="si-qty" type="number" min="0" step="any" inputmode="decimal" placeholder="0" oninput="calcSalesItem()">
+        </div>
+        <div class="field">
+          <label>金额（元）</label>
+          <input id="si-amount" readonly placeholder="0.00">
+        </div>
+        <div class="field">
+          <label>发货日期</label>
+          <input id="si-shipdate" type="date">
+        </div>
+        <div class="field">
+          <label>行状态</label>
+          <select id="si-status">
+            <option value="未发货">未发货</option>
+            <option value="已发货">已发货</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label>备注</label>
+          <input id="si-remark" maxlength="200" placeholder="选填">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">金额 = 单价 × 数量，自动计算并保留两位小数</span>
+          <button type="submit" class="btn primary">保存明细</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>订单明细</h3>
+      <span id="siHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:70px">序号</th>
+            <th>客户品名</th>
+            <th>单位</th>
+            <th class="num">单价（元）</th>
+            <th class="num">数量</th>
+            <th class="num">金额（元）</th>
+            <th>发货日期</th>
+            <th>行状态</th>
+            <th>备注</th>
+            <th style="width:100px"></th>
+          </tr>
+        </thead>
+        <tbody id="siBody"></tbody>
+      </table>
+    </div>
+  </section>
 </main>
 
 <div id="toast" class="toast"><span id="toastMsg"></span><button type="button" class="toast-act" id="toastAct" style="display:none" onclick="undoDelete()">撤销</button></div>
@@ -903,6 +1037,8 @@ const DEPT_KEY = 'ceramic_dept_base_v1';
 const PROC_KEY = 'ceramic_proc_base_v1';
 const CUSTOMER_KEY = 'ceramic_customer_v1';
 const CUSTOMER_ITEM_KEY = 'ceramic_customer_item_v1';
+const SALES_KEY = 'ceramic_sales_order_v1';
+const SALES_ITEM_KEY = 'ceramic_sales_item_v1';
 
 /* ---------- 访问密码验证（首次打开需输入；同标签刷新与新开的二级窗口免重复输入） ---------- */
 const ACCESS_PASSWORD = '689689';
@@ -947,7 +1083,7 @@ function checkLock(){
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
 const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
 const SUPABASE_ANON_KEY = 'sb_publishable_VapPdD7DRMoAhGboUB2qwA_XQPkKWnq';   // Settings → API → anon public
-const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base', proc: 'proc_base', customer: 'customer_base', customeritem: 'customer_item'};
+const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base', proc: 'proc_base', customer: 'customer_base', customeritem: 'customer_item', salesorder: 'sales_order', salesitem: 'sales_item'};
 const db = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -965,6 +1101,10 @@ let customerRows = [];
 let customerItemRows = [];
 let curCustomerId = null;
 let custEditIndex = null;
+let salesOrders = [];
+let salesItems = [];
+let curOrderId = null;
+let soEditIndex = null;
 let editIndex = null;
 let workerEditIndex = null;
 let deptEditIndex = null;
@@ -972,6 +1112,7 @@ let procEditIndex = null;
 let workerHasCloudOrd = false; // 云端 worker_base 是否已存在 ord 列（不存在则降级：本地排序、写云端时剥离 ord）
 let reportHasCloudRemark = false; // 云端 report 表是否已存在 remark 列（不存在则剥离 remark，避免写入报错）
 let customerCloudReady = false; // 云端 customer_base / customer_item 表是否已创建（未创建则仅存本地）
+let salesCloudReady = false; // 云端 sales_order / sales_item 表是否已创建（未创建则仅存本地）
 let rpDept = null;
 let rpWorker = null;
 let rpEditIndex = null;
@@ -1004,6 +1145,7 @@ async function cloudUpsert(kind, row){
   if(!db) return;
   /* 客户价目表的云端表尚未创建时仅存本地，静默跳过，避免弹错 */
   if((kind === 'customer' || kind === 'customeritem') && !customerCloudReady) return;
+  if((kind === 'salesorder' || kind === 'salesitem') && !salesCloudReady) return;
   let payload = row;
   if(kind === 'report' && !reportHasCloudRemark){
     const {remark, ...rest} = row;
@@ -1022,6 +1164,7 @@ async function cloudUpsert(kind, row){
 async function cloudDelete(kind, row){
   if(!db) return;
   if((kind === 'customer' || kind === 'customeritem') && !customerCloudReady) return;
+  if((kind === 'salesorder' || kind === 'salesitem') && !salesCloudReady) return;
   const { error } = await db.from(CLOUD_TABLE[kind]).delete().eq('id', row.id);
   if(error) toast('云端删除失败：' + error.message, 'warn');
 }
@@ -1077,14 +1220,16 @@ async function fetchAllCloudRows(table, orderCol, ascending = true){
 async function syncFromCloud(){
   if(!db) return;
   try{
-    const [p, w, r, d, pr, c, ci] = await Promise.all([
+    const [p, w, r, d, pr, c, ci, so, si] = await Promise.all([
       fetchAllCloudRows('price_base', 'ord'),
       fetchAllCloudRows('worker_base', 'id'),
       fetchAllCloudRows('report', 'date', false),
       fetchAllCloudRows('dept_base', 'ord'),
       fetchAllCloudRows('proc_base', 'ord'),
       fetchAllCloudRows('customer_base', 'date', false),
-      fetchAllCloudRows('customer_item', 'id')
+      fetchAllCloudRows('customer_item', 'id'),
+      fetchAllCloudRows('sales_order', 'date', false),
+      fetchAllCloudRows('sales_item', 'id')
     ]);
     const err = p.error || w.error || r.error;
     if(err) throw err;
@@ -1169,12 +1314,46 @@ async function syncFromCloud(){
       curCustomerId = customerRows.length ? customerRows[0].id : null;
     }
 
+    /* 销售订单：云端表未创建时忽略，不影响其他数据同步 */
+    if(!so.error && !si.error){
+      salesCloudReady = true;
+      if(!so.data.length && salesOrders.length){
+        await db.from('sales_order').upsert(salesOrders.map(o => ({
+          id: o.id, no: o.no, customer_id: o.customerId, customer_name: o.customerName, date: o.date || null, remark: o.remark
+        })));
+        if(salesItems.length){
+          await db.from('sales_item').upsert(salesItems.map(it => ({
+            id: it.id, order_id: it.orderId, name: it.name, unit: it.unit, price: it.price,
+            qty: it.qty, amount: it.amount, ship_date: it.shipDate || null, status: it.status, remark: it.remark
+          })));
+        }
+      }else if(so.data.length){
+        salesOrders = so.data.map(x => ({
+          id: x.id, no: x.no || '', customerId: x.customer_id || '', customerName: x.customer_name || '',
+          date: x.date || '', remark: x.remark || ''
+        }));
+        saveStore(SALES_KEY, salesOrders);
+      }
+    }
+    if(!si.error && si.data.length){
+      salesItems = si.data.map(x => ({
+        id: x.id, orderId: x.order_id, name: x.name, unit: x.unit || '',
+        price: Number(x.price) || 0, qty: Number(x.qty) || 0, amount: Number(x.amount) || 0,
+        shipDate: x.ship_date || '', status: x.status || '未发货', remark: x.remark || ''
+      }));
+      saveStore(SALES_ITEM_KEY, salesItems);
+    }
+    if(!salesOrders.some(o => o.id === curOrderId)){
+      curOrderId = null;
+    }
+
     rebuildDepts();
     renderPrice();
     renderWorker();
     renderDept();
     renderProc();
     renderCustomer();
+    renderSales();
     renderReportPanel();
     refreshSalaryFilters();
     refreshQueryProcs();
@@ -1207,6 +1386,7 @@ function updateCount(){
   else if(STANDALONE === 'proc') chip.textContent = `共 ${procRows.length} 条`;
   else if(STANDALONE === 'customer') chip.textContent = `共 ${customerRows.length} 条`;
   else if(STANDALONE === 'customeritem') chip.textContent = `共 ${customerItemRows.filter(it => it.customerId === curCustomerId).length} 条`;
+  else if(STANDALONE === 'salesorder') chip.textContent = `共 ${salesItems.filter(it => it.orderId === curOrderId).length} 条`;
   else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工序表 ${procRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
@@ -1217,17 +1397,20 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','reportlist','prodcheck'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','reportlist','prodcheck'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
     document.getElementById('panel-reportview').classList.add('active');
+    document.getElementById('panel-sales').classList.add('active');
     return;
   }
   document.body.classList.add('standalone');
   document.getElementById('hero').style.display = 'none';
   if(STANDALONE === 'report'){
     document.getElementById('panel-report').classList.add('active');
+  }else if(STANDALONE === 'salesorder'){
+    document.getElementById('panel-salesitem').classList.add('active');
   }else if(STANDALONE === 'query'){
     document.getElementById('panel-reportview').classList.add('active');
     queryOpen = true;
@@ -1246,7 +1429,7 @@ function setupMode(){
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -2407,6 +2590,248 @@ async function delCustomerItem(id){
   toast('已删除该条明细');
 }
 
+/* ---------- 销售订单 ---------- */
+function genOrderNo(){
+  const d = new Date();
+  const prefix = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+  let max = 0;
+  salesOrders.forEach(o => {
+    const m = /^(\d{6})(\d{3,})$/.exec(o.no || '');
+    if(m && m[1] === prefix) max = Math.max(max, parseInt(m[2], 10) || 0);
+  });
+  return prefix + String(max + 1).padStart(3, '0');
+}
+
+function refreshSalesCustomerOptions(){
+  const sel = document.getElementById('so-customer');
+  if(!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">请选择客户</option>' + customerRows.map(c =>
+    `<option value="${esc(c.id)}">${esc(c.name)}${c.date ? '（' + esc(c.date) + '）' : ''}</option>`).join('');
+  if(customerRows.some(c => c.id === cur)) sel.value = cur;
+}
+
+function setSalesOrderMode(editing){
+  document.getElementById('soFormTitle').firstChild.textContent = editing ? '修改销售订单' : '新增销售订单';
+  document.getElementById('soSubmitBtn').textContent = editing ? '保存修改' : '保存销售订单';
+  document.getElementById('soCancelBtn').style.display = editing ? '' : 'none';
+}
+
+function renderSales(){
+  const body = document.getElementById('soBody');
+  if(!body) return;
+  refreshSalesCustomerOptions();
+  body.innerHTML = salesOrders.length ? salesOrders.map((o, i) => {
+    const n = salesItems.filter(it => it.orderId === o.id).length;
+    return `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td>${esc(o.no)}</td>
+        <td>${esc(o.customerName || '')}</td>
+        <td>${esc(o.date || '')}</td>
+        <td>${esc(o.remark || '')}</td>
+        <td class="num">${n}</td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="openSalesItemsWindow('${esc(o.id)}')">维护明细</button>
+          <button type="button" class="link-btn" onclick="editSalesOrder(${i})">修改</button>
+          <button type="button" class="link-btn del" onclick="delSalesOrder(${i})">删除</button>
+        </td>
+      </tr>`;
+  }).join('') : '<tr><td colspan="7"><div class="empty">暂无销售订单，请在上方新增。</div></td></tr>';
+  document.getElementById('soHint').textContent = `共 ${salesOrders.length} 条`;
+  renderSalesItems();
+}
+
+function saveSalesOrder(ev){
+  ev.preventDefault();
+  const custId = document.getElementById('so-customer').value;
+  const cust = customerRows.find(c => c.id === custId);
+  const date = document.getElementById('so-date').value || todayStr();
+  const remark = document.getElementById('so-remark').value.trim();
+  if(!cust){ toast('请选择客户名称', 'warn'); return false; }
+  let item;
+  if(soEditIndex !== null){
+    const old = salesOrders[soEditIndex];
+    item = {id: old.id, no: old.no, customerId: cust.id, customerName: cust.name, date, remark};
+    salesOrders[soEditIndex] = item;
+  }else{
+    item = {id: uid(), no: genOrderNo(), customerId: cust.id, customerName: cust.name, date, remark};
+    salesOrders.push(item);
+  }
+  saveStore(SALES_KEY, salesOrders);
+  cloudUpsert('salesorder', {id: item.id, no: item.no, customer_id: item.customerId, customer_name: item.customerName, date: item.date, remark: item.remark});
+  soEditIndex = null;
+  setSalesOrderMode(false);
+  document.getElementById('so-no').value = '';
+  document.getElementById('so-date').value = todayStr();
+  document.getElementById('so-remark').value = '';
+  document.getElementById('so-customer').value = '';
+  renderSales();
+  toast(item.no ? `销售订单已保存（订单号 ${item.no}）` : '销售订单已保存');
+  return false;
+}
+
+function editSalesOrder(i){
+  const o = salesOrders[i];
+  if(!o) return;
+  soEditIndex = i;
+  refreshSalesCustomerOptions();
+  document.getElementById('so-no').value = o.no || '';
+  document.getElementById('so-customer').value = o.customerId || '';
+  document.getElementById('so-date').value = o.date || todayStr();
+  document.getElementById('so-remark').value = o.remark || '';
+  setSalesOrderMode(true);
+}
+
+function cancelSalesOrderEdit(){
+  soEditIndex = null;
+  setSalesOrderMode(false);
+  document.getElementById('so-no').value = '';
+  document.getElementById('so-date').value = todayStr();
+  document.getElementById('so-remark').value = '';
+  document.getElementById('so-customer').value = '';
+}
+
+async function delSalesOrder(i){
+  const o = salesOrders[i];
+  if(!o) return;
+  const items = salesItems.filter(it => it.orderId === o.id);
+  if(!await askConfirm(`确定删除订单「${o.no}」吗？其下 ${items.length} 条明细将一并删除。`)) return;
+  salesOrders.splice(i, 1);
+  salesItems = salesItems.filter(it => it.orderId !== o.id);
+  if(curOrderId === o.id) curOrderId = null;
+  if(soEditIndex !== null){
+    if(soEditIndex === i) cancelSalesOrderEdit();
+    else if(soEditIndex > i) soEditIndex--;
+  }
+  saveStore(SALES_KEY, salesOrders);
+  saveStore(SALES_ITEM_KEY, salesItems);
+  cloudDelete('salesorder', o);
+  items.forEach(it => cloudDelete('salesitem', it));
+  renderSales();
+  toast('已删除该销售订单');
+}
+
+function openSalesItemsWindow(id){
+  const base = location.href.split('#')[0].split('?')[0];
+  const url = base + '?table=salesorder&oid=' + encodeURIComponent(id) + '&_t=' + Date.now() + authQuery();
+  window.open(url, '_blank', 'width=1080,height=860');
+}
+
+function refreshSalesItemNames(order){
+  const list = document.getElementById('si-name-list');
+  if(!list) return;
+  const names = [...new Set(customerItemRows.filter(it => it.customerId === order.customerId).map(it => it.name))];
+  list.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+}
+
+function renderSalesItems(){
+  const titleEl = document.getElementById('soItemPageTitle');
+  if(!titleEl) return;
+  const descEl = document.getElementById('soItemDesc');
+  const order = salesOrders.find(o => o.id === curOrderId);
+  if(!order){
+    titleEl.textContent = '订单明细';
+    if(descEl) descEl.textContent = '未找到对应的销售订单，请回到销售订单列表重新进入。';
+    document.getElementById('siBody').innerHTML = '<tr><td colspan="10"><div class="empty">未找到销售订单。</div></td></tr>';
+    document.getElementById('siHint').textContent = '共 0 条';
+    return;
+  }
+  titleEl.textContent = `${order.no} · 订单明细`;
+  if(descEl) descEl.textContent = `${order.customerName} · ${order.date || '未填日期'}${order.remark ? ' · 备注：' + order.remark : ''}`;
+  refreshSalesItemNames(order);
+  const list = salesItems.filter(it => it.orderId === order.id);
+  document.getElementById('siBody').innerHTML = list.length ? list.map((it, i) => `
+    <tr>
+      <td class="num">${i + 1}</td>
+      <td>${esc(it.name)}</td>
+      <td>${esc(it.unit || '')}</td>
+      <td class="num">${(Number(it.price) || 0).toFixed(2)}</td>
+      <td class="num">${it.qty}</td>
+      <td class="num money">${(Number(it.amount) || 0).toFixed(2)}</td>
+      <td>${esc(it.shipDate || '')}</td>
+      <td>${esc(it.status || '')}</td>
+      <td>${esc(it.remark || '')}</td>
+      <td class="num"><button type="button" class="link-btn del" onclick="delSalesItem('${esc(it.id)}')">删除</button></td>
+    </tr>`).join('') : '<tr><td colspan="10"><div class="empty">该订单暂无明细，请在上方添加。</div></td></tr>';
+  document.getElementById('siHint').textContent = `共 ${list.length} 条`;
+  document.getElementById('si-no').value = list.length + 1;
+}
+
+function onSalesItemNameChange(){
+  const order = salesOrders.find(o => o.id === curOrderId);
+  if(!order) return;
+  const name = document.getElementById('si-name').value.trim();
+  const entry = customerItemRows.find(it => it.customerId === order.customerId && it.name === name);
+  const unitEl = document.getElementById('si-unit');
+  const priceEl = document.getElementById('si-price');
+  if(entry){
+    unitEl.value = entry.unit || '';
+    priceEl.value = (Number(entry.price) || 0).toFixed(2);
+  }else{
+    unitEl.value = '';
+    priceEl.value = '';
+  }
+  calcSalesItem();
+}
+
+function calcSalesItem(){
+  const price = Number(document.getElementById('si-price').value || 0);
+  const qty = Number(document.getElementById('si-qty').value || 0);
+  const amount = Math.round(price * qty * 100) / 100;
+  document.getElementById('si-amount').value = isFinite(amount) ? amount.toFixed(2) : '0.00';
+}
+
+function saveSalesItem(ev){
+  ev.preventDefault();
+  const order = salesOrders.find(o => o.id === curOrderId);
+  if(!order){ toast('请从销售订单列表进入明细维护', 'warn'); return false; }
+  const name = document.getElementById('si-name').value.trim();
+  const unit = document.getElementById('si-unit').value.trim();
+  const priceRaw = document.getElementById('si-price').value.trim();
+  const qtyRaw = document.getElementById('si-qty').value.trim();
+  const price = Number(priceRaw);
+  const qty = Number(qtyRaw);
+  const shipDate = document.getElementById('si-shipdate').value;
+  const status = document.getElementById('si-status').value || '未发货';
+  const remark = document.getElementById('si-remark').value.trim();
+  if(!name){ toast('请选择客户品名', 'warn'); return false; }
+  if(priceRaw === '' || !isFinite(price) || price < 0){ toast('请填写正确的单价', 'warn'); return false; }
+  if(qtyRaw === '' || !isFinite(qty) || qty <= 0){ toast('请填写正确的数量', 'warn'); return false; }
+  const amount = Math.round(price * qty * 100) / 100;
+  const item = {id: uid(), orderId: order.id, name, unit, price: Math.round(price * 100) / 100, qty, amount, shipDate, status, remark};
+  salesItems.push(item);
+  saveStore(SALES_ITEM_KEY, salesItems);
+  cloudUpsert('salesitem', {
+    id: item.id, order_id: item.orderId, name: item.name, unit: item.unit, price: item.price,
+    qty: item.qty, amount: item.amount, ship_date: item.shipDate || null, status: item.status, remark: item.remark
+  });
+  document.getElementById('si-name').value = '';
+  document.getElementById('si-unit').value = '';
+  document.getElementById('si-price').value = '';
+  document.getElementById('si-qty').value = '';
+  document.getElementById('si-amount').value = '';
+  document.getElementById('si-shipdate').value = '';
+  document.getElementById('si-status').value = '未发货';
+  document.getElementById('si-remark').value = '';
+  renderSales();
+  document.getElementById('si-name').focus();
+  toast('明细已保存');
+  return false;
+}
+
+async function delSalesItem(id){
+  const idx = salesItems.findIndex(it => it.id === id);
+  if(idx < 0) return;
+  const item = salesItems[idx];
+  if(!await askConfirm(`确定删除「${item.name}」这条订单明细吗？`)) return;
+  salesItems.splice(idx, 1);
+  saveStore(SALES_ITEM_KEY, salesItems);
+  cloudDelete('salesitem', item);
+  renderSales();
+  toast('已删除该条明细');
+}
+
 /* ---------- 报工单 ---------- */
 function todayStr(){
   const n = new Date(), p = v => String(v).padStart(2, '0');
@@ -3343,6 +3768,17 @@ function reloadData(){
     id: r.id || uid(), customerId: r.customerId, name: r.name, unit: r.unit || '',
     price: Number(r.price) || 0, remark: r.remark || ''
   }));
+  salesOrders = loadStore(SALES_KEY).map(r => ({
+    id: r.id || uid(), no: r.no || '', customerId: r.customerId || '', customerName: r.customerName || '',
+    date: r.date || '', remark: r.remark || ''
+  }));
+  salesItems = loadStore(SALES_ITEM_KEY).map(r => ({
+    id: r.id || uid(), orderId: r.orderId, name: r.name, unit: r.unit || '',
+    price: Number(r.price) || 0, qty: Number(r.qty) || 0, amount: Number(r.amount) || 0,
+    shipDate: r.shipDate || '', status: r.status || '未发货', remark: r.remark || ''
+  }));
+  saveStore(SALES_KEY, salesOrders);
+  saveStore(SALES_ITEM_KEY, salesItems);
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
@@ -3362,6 +3798,10 @@ if(STANDALONE === 'customeritem'){
   curCustomerId = QS.get('cid') || null;
 }
 
+if(STANDALONE === 'salesorder'){
+  curOrderId = QS.get('oid') || null;
+}
+
 reloadData();
 
 /* 初始化四处报表的生产车间多选筛选（空选=全部，命中任一选中车间即展示） */
@@ -3375,6 +3815,7 @@ renderWorker();
 renderDept();
 renderProc();
 renderCustomer();
+renderSales();
 renderReportPanel();
 setupRowDnD('procBody', () => procRows, PROC_KEY, 'proc', sortProcRows,
   () => { if(procEditIndex !== null){ procEditIndex = null; document.getElementById('proc-name').value = ''; setProcMode(false); } },
@@ -3397,6 +3838,7 @@ document.getElementById('pc-to').value = todayStr();
 document.getElementById('rl-from').value = monthStartStr();
 document.getElementById('rl-to').value = todayStr();
 document.getElementById('c-date').value = todayStr();
+document.getElementById('so-date').value = todayStr();
 refreshProductCheckNames();
 refreshSalaryFilters();
 refreshQueryNames();
