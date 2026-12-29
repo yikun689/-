@@ -855,8 +855,9 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
 
     <div id="soDetailList">
       <div class="list-head">
-        <h3>销售订单明细</h3>
+        <h3 id="soDetailTitle">销售订单明细</h3>
         <span id="soDetailHint">共 0 条</span>
+        <button type="button" class="btn ghost" id="soDetailAllBtn" style="display:none" onclick="setSalesDetailOrder(null)">查看全部订单</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -1150,6 +1151,7 @@ let salesItems = [];
 let curOrderId = null;
 let soEditIndex = null;
 let siEditId = null;
+let soDetailOrderId = null;
 let editIndex = null;
 let workerEditIndex = null;
 let deptEditIndex = null;
@@ -2674,7 +2676,7 @@ function renderSales(){
     return `
       <tr>
         <td class="num">${i + 1}</td>
-        <td>${esc(o.no)}</td>
+        <td><button type="button" class="link-btn" onclick="setSalesDetailOrder('${esc(o.id)}')">${esc(o.no)}</button></td>
         <td>${esc(o.customerName || '')}</td>
         <td>${esc(o.date || '')}</td>
         <td>${esc(o.remark || '')}</td>
@@ -2696,10 +2698,17 @@ function renderSales(){
 function renderSalesDetailList(){
   const body = document.getElementById('soDetailBody');
   if(!body) return;
+  const selected = salesOrders.find(o => o.id === soDetailOrderId) || null;
+  if(soDetailOrderId && !selected) soDetailOrderId = null;
+  const orders = soDetailOrderId ? salesOrders.filter(o => o.id === soDetailOrderId) : salesOrders;
   const rows = [];
-  salesOrders.forEach(o => {
+  orders.forEach(o => {
     salesItems.filter(it => it.orderId === o.id).forEach(it => rows.push({order: o, item: it}));
   });
+  const titleEl = document.getElementById('soDetailTitle');
+  if(titleEl) titleEl.textContent = selected ? `销售订单明细（订单 ${selected.no}）` : '销售订单明细';
+  const allBtn = document.getElementById('soDetailAllBtn');
+  if(allBtn) allBtn.style.display = selected ? '' : 'none';
   const totals = rows.reduce((a, r) => {
     a.qty += Number(r.item.qty) || 0;
     a.amount += Number(r.item.amount) || 0;
@@ -2725,6 +2734,15 @@ function renderSalesDetailList(){
   if(hint) hint.textContent = `共 ${rows.length} 条 · 数量合计 ${totals.qty} · 金额合计 ¥${totals.amount.toFixed(2)}`;
   const meta = document.getElementById('soItemCountMeta');
   if(meta) meta.textContent = `共 ${rows.length} 条明细 ›`;
+}
+
+function setSalesDetailOrder(id){
+  soDetailOrderId = id || null;
+  renderSalesDetailList();
+  if(id){
+    const block = document.getElementById('soDetailList');
+    if(block && block.scrollIntoView) block.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
 }
 
 function openSalesWindow(hash){
@@ -2800,6 +2818,7 @@ async function delSalesOrder(i){
   salesOrders.splice(i, 1);
   salesItems = salesItems.filter(it => it.orderId !== o.id);
   if(curOrderId === o.id) curOrderId = null;
+  if(soDetailOrderId === o.id) soDetailOrderId = null;
   if(soEditIndex !== null){
     if(soEditIndex === i) cancelSalesOrderEdit();
     else if(soEditIndex > i) soEditIndex--;
