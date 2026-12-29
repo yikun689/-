@@ -580,12 +580,12 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   <!-- 销售模块（一级菜单：二级菜单入口） -->
   <section class="panel" id="panel-sales">
     <h2 class="panel-title">销售模块</h2>
-    <p class="panel-desc">销售业务按「新增订单 → 维护明细」流程管理，单击入口在新窗口中打开二级菜单。</p>
+    <p class="panel-desc"></p>
     <div class="nav-grid">
       <button type="button" class="nav-card" onclick="openBaseWindow('saleshome')">
         <span class="nav-name">销售模块</span>
         <span class="nav-sub">新增销售订单 · 订单列表 · 订单明细</span>
-        <span class="nav-meta">进入二级菜单 ›</span>
+        <span class="nav-meta">进入菜单 ›</span>
       </button>
     </div>
   </section>
@@ -1509,12 +1509,12 @@ function baseHomeHtml(){
   if(STANDALONE !== 'base'){
     return `
       <h2 class="panel-title">基础数据维护</h2>
-      <p class="panel-desc">单击入口，将在新窗口中打开全部基础表的二级菜单。</p>
+      <p class="panel-desc"></p>
       <div class="nav-grid">
         <button type="button" class="nav-card" onclick="openBaseWindow('base')">
           <span class="nav-name">基础数据维护</span>
           <span class="nav-sub">生产车间基础表 · 工序基础表 · 产品工序工价基础表 · 车间工人基础表 · 客户价目表</span>
-          <span class="nav-meta">进入二级菜单 ›</span>
+          <span class="nav-meta">进入菜单 ›</span>
         </button>
       </div>`;
   }
@@ -1577,12 +1577,12 @@ function reportViewHomeHtml(){
   if(STANDALONE !== 'reporthome'){
     return `
       <h2 class="panel-title">报表查看</h2>
-      <p class="panel-desc">单击入口，将在新窗口中打开全部报表的二级菜单。</p>
+      <p class="panel-desc"></p>
       <div class="nav-grid">
         <button type="button" class="nav-card" onclick="openBaseWindow('reporthome')">
           <span class="nav-name">报表查看</span>
           <span class="nav-sub">车间产量汇总表 · 工资表 · 报工单列表 · 产品数量核对表</span>
-          <span class="nav-meta">进入二级菜单 ›</span>
+          <span class="nav-meta">进入菜单 ›</span>
         </button>
       </div>`;
   }
@@ -3648,7 +3648,7 @@ function copyReport(i){
 function reportDeptHtml(){
   return `
     <h2 class="panel-title">报工单</h2>
-    <p class="panel-desc">选择生产车间，逐级进入工人报工单。</p>
+    <p class="panel-desc"></p>
     <div class="nav-grid${DEPTS.length === 5 ? ' five' : ''}">
       ${DEPTS.map(d => {
         const wn = workerRows.filter(w => w.dept === d).length;
