@@ -196,6 +196,8 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   background:radial-gradient(1100px 480px at 88% -12%, #fdf3e7 0%, rgba(253,243,231,0) 62%),
     radial-gradient(900px 420px at -10% 10%, #f7efe4 0%, rgba(247,239,228,0) 55%),var(--bg)}
 #lockMask.hide{display:none}
+/* 已解锁/免密窗口在页面渲染前即隐藏遮罩，避免二级窗口闪现密码框 */
+html.auth-passed #lockMask{display:none}
 .lock-box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
   box-shadow:var(--shadow);padding:26px 24px}
 .lock-box h2{margin:0 0 6px;font-size:18px}
@@ -208,6 +210,16 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   font-size:15px;font-weight:600;background:linear-gradient(150deg,#c4704a,#98492c);box-shadow:0 8px 18px rgba(180,95,60,.28)}
 .lock-box button:active{transform:translateY(1px)}
 </style>
+<script>
+/* 页面渲染前先判断是否免密（同标签已解锁或二级窗口带 _auth 暗号），避免密码遮罩闪现 */
+(function(){
+  try{
+    var qs = new URLSearchParams(location.search);
+    var unlocked = sessionStorage.getItem('access_unlocked') === '1' || qs.get('_auth') === 'yk-689689';
+    if(unlocked) document.documentElement.classList.add('auth-passed');
+  }catch(e){}
+})();
+</script>
 </head>
 <body>
 
