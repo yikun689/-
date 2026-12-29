@@ -191,9 +191,36 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
   .nav-grid.five{grid-template-columns:repeat(2,minmax(0,1fr))}
   .month-chip{display:none}
 }
+/* ---------- 访问密码遮罩 ---------- */
+#lockMask{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(1100px 480px at 88% -12%, #fdf3e7 0%, rgba(253,243,231,0) 62%),
+    radial-gradient(900px 420px at -10% 10%, #f7efe4 0%, rgba(247,239,228,0) 55%),var(--bg)}
+#lockMask.hide{display:none}
+.lock-box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:26px 24px}
+.lock-box h2{margin:0 0 6px;font-size:18px}
+.lock-box .lock-tip{margin:0 0 16px;color:var(--muted);font-size:13px}
+.lock-box input{width:100%;height:44px;border:1px solid #e3d7c6;border-radius:12px;padding:0 14px;font:inherit;
+  font-size:15px;background:#fff;letter-spacing:.1em}
+.lock-box input:focus{outline:none;border-color:var(--clay-2);box-shadow:0 0 0 3px rgba(180,95,60,.14)}
+.lock-box .lock-err{margin:8px 0 0;min-height:18px;color:#b4462f;font-size:12.5px}
+.lock-box button{margin-top:14px;width:100%;height:44px;border:none;border-radius:12px;cursor:pointer;color:#fff;
+  font-size:15px;font-weight:600;background:linear-gradient(150deg,#c4704a,#98492c);box-shadow:0 8px 18px rgba(180,95,60,.28)}
+.lock-box button:active{transform:translateY(1px)}
 </style>
 </head>
 <body>
+
+<div id="lockMask">
+  <div class="lock-box">
+    <h2>访问验证</h2>
+    <p class="lock-tip">请输入访问密码后进入车间报工系统</p>
+    <input id="lockPwd" type="password" autocomplete="off" placeholder="请输入密码"
+      onkeydown="if(event.key==='Enter'){ event.preventDefault(); checkLock(); }">
+    <p class="lock-err" id="lockErr"></p>
+    <button type="button" onclick="checkLock()">进入系统</button>
+  </div>
+</div>
 
 <header class="topbar">
   <div class="brand">
@@ -768,6 +795,24 @@ const WORKER_KEY = 'ceramic_worker_base_v1';
 const REPORT_KEY = 'ceramic_report_v1';
 const DEPT_KEY = 'ceramic_dept_base_v1';
 const PROC_KEY = 'ceramic_proc_base_v1';
+
+/* ---------- 访问密码验证（每次打开/刷新页面都需要输入） ---------- */
+const ACCESS_PASSWORD = '689689';
+function checkLock(){
+  const pwdEl = document.getElementById('lockPwd');
+  const errEl = document.getElementById('lockErr');
+  if(!pwdEl) return;
+  if(pwdEl.value === ACCESS_PASSWORD){
+    pwdEl.value = '';
+    if(errEl) errEl.textContent = '';
+    document.getElementById('lockMask').classList.add('hide');
+  }else{
+    if(errEl) errEl.textContent = '密码错误，请重新输入';
+    pwdEl.value = '';
+    pwdEl.focus();
+  }
+}
+setTimeout(() => { const el = document.getElementById('lockPwd'); if(el) el.focus(); }, 60);
 
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
 const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
