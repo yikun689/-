@@ -796,8 +796,19 @@ const REPORT_KEY = 'ceramic_report_v1';
 const DEPT_KEY = 'ceramic_dept_base_v1';
 const PROC_KEY = 'ceramic_proc_base_v1';
 
-/* ---------- 访问密码验证（每次打开/刷新页面都需要输入） ---------- */
+/* ---------- 访问密码验证（首次打开需输入；同标签刷新与新开的二级窗口免重复输入） ---------- */
 const ACCESS_PASSWORD = '689689';
+/* 验证通过后在本标签页会话内记下标记：同标签刷新、以及由已解锁页面新开的二级窗口（继承 sessionStorage）免于重复输入 */
+const ACCESS_KEY = 'access_unlocked';
+/* 由已解锁页面新开二级窗口时，在 URL 上携带该暗号，子窗口据此免去重复输入密码 */
+const ACCESS_TOKEN = 'yk-689689';
+function authQuery(){
+  return '&_auth=' + encodeURIComponent(ACCESS_TOKEN);
+}
+function unlockPage(){
+  const mask = document.getElementById('lockMask');
+  if(mask) mask.classList.add('hide');
+}
 function checkLock(){
   const pwdEl = document.getElementById('lockPwd');
   const errEl = document.getElementById('lockErr');
@@ -805,14 +816,25 @@ function checkLock(){
   if(pwdEl.value === ACCESS_PASSWORD){
     pwdEl.value = '';
     if(errEl) errEl.textContent = '';
-    document.getElementById('lockMask').classList.add('hide');
+    try{ sessionStorage.setItem(ACCESS_KEY, '1'); }catch(e){}
+    unlockPage();
   }else{
     if(errEl) errEl.textContent = '密码错误，请重新输入';
     pwdEl.value = '';
     pwdEl.focus();
   }
 }
-setTimeout(() => { const el = document.getElementById('lockPwd'); if(el) el.focus(); }, 60);
+(function(){
+  let unlocked = false;
+  try{ unlocked = sessionStorage.getItem(ACCESS_KEY) === '1'; }catch(e){}
+  if(!unlocked && new URLSearchParams(location.search).get('_auth') === ACCESS_TOKEN) unlocked = true;
+  if(unlocked){
+    try{ sessionStorage.setItem(ACCESS_KEY, '1'); }catch(e){}
+    unlockPage();
+  }else{
+    setTimeout(() => { const el = document.getElementById('lockPwd'); if(el) el.focus(); }, 60);
+  }
+})();
 
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
 const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
@@ -1113,7 +1135,7 @@ function baseHomeHtml(){
 
 function openBaseWindow(kind){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=' + kind + '&_t=' + Date.now(), '_blank', 'width=1120,height=860');
+  window.open(base + '?table=' + kind + '&_t=' + Date.now() + authQuery(), '_blank', 'width=1120,height=860');
 }
 
 function renderBasePanel(){
@@ -2618,7 +2640,7 @@ function renderSalary(){
 
 function openReportWindow(dept, worker){
   const base = location.href.split('#')[0].split('?')[0];
-  let url = base + '?table=report&_t=' + Date.now();
+  let url = base + '?table=report&_t=' + Date.now() + authQuery();
   if(dept) url += '&dept=' + encodeURIComponent(dept);
   if(worker) url += '&worker=' + encodeURIComponent(worker);
   window.open(url, '_blank', 'width=1120,height=860');
