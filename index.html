@@ -500,9 +500,15 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
       </table>
     </div>
 
-    <div id="custItemWrap" style="display:none">
+  </section>
+
+  <!-- 客户价目明细（从客户价目表「维护明细」新窗口打开） -->
+  <section class="panel" id="panel-customeritem">
+    <h2 class="panel-title" id="custItemPageTitle">价目明细</h2>
+    <p class="panel-desc" id="custItemDesc">—</p>
+
       <div class="form-card">
-        <h3 id="custItemTitle">新增明细<span>当前客户：—</span></h3>
+        <h3 id="custItemTitle">新增明细<span>客户：—</span></h3>
         <form id="custItemForm" class="form-grid" onsubmit="return saveCustomerItem(event)">
           <div class="field">
             <label>序号</label>
@@ -550,7 +556,6 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
           <tbody id="custItemBody"></tbody>
         </table>
       </div>
-    </div>
   </section>
   </section>
 
@@ -1201,6 +1206,7 @@ function updateCount(){
   else if(STANDALONE === 'dept') chip.textContent = `共 ${deptRows.length} 条`;
   else if(STANDALONE === 'proc') chip.textContent = `共 ${procRows.length} 条`;
   else if(STANDALONE === 'customer') chip.textContent = `共 ${customerRows.length} 条`;
+  else if(STANDALONE === 'customeritem') chip.textContent = `共 ${customerItemRows.filter(it => it.customerId === curCustomerId).length} 条`;
   else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工序表 ${procRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
@@ -1211,7 +1217,7 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','reportlist','prodcheck'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','reportlist','prodcheck'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -1236,11 +1242,11 @@ function setupMode(){
     prodcheckOpen = true;
   }else{
     document.getElementById('panel-base').classList.add('active');
-    if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept' || STANDALONE === 'proc' || STANDALONE === 'customer') baseKind = STANDALONE;
+    if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept' || STANDALONE === 'proc' || STANDALONE === 'customer' || STANDALONE === 'customeritem') baseKind = STANDALONE;
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -1292,6 +1298,7 @@ function renderBasePanel(){
   document.getElementById('panel-dept').classList.toggle('active', baseKind === 'dept');
   document.getElementById('panel-proc').classList.toggle('active', baseKind === 'proc');
   document.getElementById('panel-customer').classList.toggle('active', baseKind === 'customer');
+  document.getElementById('panel-customeritem').classList.toggle('active', baseKind === 'customeritem');
   view.style.display = baseKind ? 'none' : '';
   if(!baseKind) view.innerHTML = baseHomeHtml();
 }
@@ -2242,7 +2249,6 @@ function renderCustomer(){
   if(!body) return;
   body.innerHTML = customerRows.length ? customerRows.map((c, i) => {
     const n = customerItemRows.filter(it => it.customerId === c.id).length;
-    const active = curCustomerId === c.id;
     return `
       <tr>
         <td class="num">${i + 1}</td>
@@ -2251,7 +2257,7 @@ function renderCustomer(){
         <td>${esc(c.remark || '')}</td>
         <td class="num">${n}</td>
         <td class="num">
-          <button type="button" class="link-btn" onclick="openCustomerItems('${esc(c.id)}')">${active ? '正在维护' : '维护明细'}</button>
+          <button type="button" class="link-btn" onclick="openCustomerItemsWindow('${esc(c.id)}')">维护明细</button>
           <button type="button" class="link-btn" onclick="editCustomer(${i})">修改</button>
           <button type="button" class="link-btn del" onclick="delCustomer(${i})">删除</button>
         </td>
@@ -2262,13 +2268,21 @@ function renderCustomer(){
 }
 
 function renderCustomerItems(){
-  const wrap = document.getElementById('custItemWrap');
-  if(!wrap) return;
+  const titleEl = document.getElementById('custItemPageTitle');
+  if(!titleEl) return;
+  const descEl = document.getElementById('custItemDesc');
   const cur = customerRows.find(c => c.id === curCustomerId);
-  if(!cur){ wrap.style.display = 'none'; return; }
-  wrap.style.display = '';
+  if(!cur){
+    titleEl.textContent = '价目明细';
+    if(descEl) descEl.textContent = '未找到对应的客户价目单，请回到客户价目表重新进入。';
+    document.getElementById('custItemBody').innerHTML = '<tr><td colspan="6"><div class="empty">未找到客户价目单。</div></td></tr>';
+    document.getElementById('custItemHint').textContent = '共 0 条';
+    return;
+  }
+  titleEl.textContent = `${cur.name} · 价目明细`;
+  if(descEl) descEl.textContent = `${cur.date || '未填日期'}${cur.remark ? ' · 备注：' + cur.remark : ''}`;
   document.getElementById('custItemTitle').firstChild.textContent = '新增明细';
-  document.querySelector('#custItemTitle span').textContent = `当前客户：${cur.name}${cur.date ? '（' + cur.date + '）' : ''}`;
+  document.querySelector('#custItemTitle span').textContent = `客户：${cur.name}${cur.date ? '（' + cur.date + '）' : ''}`;
   const list = customerItemRows.filter(it => it.customerId === cur.id);
   document.getElementById('custItemBody').innerHTML = list.length ? list.map((it, i) => `
     <tr>
@@ -2283,9 +2297,10 @@ function renderCustomerItems(){
   document.getElementById('ci-no').value = list.length + 1;
 }
 
-function openCustomerItems(id){
-  curCustomerId = id;
-  renderCustomer();
+function openCustomerItemsWindow(id){
+  const base = location.href.split('#')[0].split('?')[0];
+  const url = base + '?table=customeritem&cid=' + encodeURIComponent(id) + '&_t=' + Date.now() + authQuery();
+  window.open(url, '_blank', 'width=980,height=820');
 }
 
 function editCustomer(i){
@@ -3341,6 +3356,10 @@ function reloadData(){
 if(STANDALONE === 'report'){
   rpDept = QS.get('dept') || null;
   rpWorker = QS.get('worker') || null;
+}
+
+if(STANDALONE === 'customeritem'){
+  curCustomerId = QS.get('cid') || null;
 }
 
 reloadData();
