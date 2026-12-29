@@ -451,6 +451,107 @@ tbody.dnd tr.drag-after{box-shadow:inset 0 -2px 0 var(--clay)}
       </table>
     </div>
   </section>
+
+  <!-- 客户价目表 -->
+  <section class="panel" id="panel-customer">
+    <h2 class="panel-title">客户价目表</h2>
+    <p class="panel-desc">先登记客户价目单表头（客户名称、日期、备注），再在下方维护该客户的品名、单位与单价明细。</p>
+
+    <div class="form-card">
+      <h3 id="custFormTitle">新增客户价目单<span>日期默认当天</span></h3>
+      <form id="custForm" class="form-grid" onsubmit="return saveCustomer(event)">
+        <div class="field">
+          <label>客户名称</label>
+          <input id="c-name" placeholder="如 华茂陶瓷" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>日期</label>
+          <input id="c-date" type="date">
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label>备注</label>
+          <input id="c-remark" maxlength="200" placeholder="选填">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">保存表头后在下方「价目明细」区添加该客户的品名与单价</span>
+          <button type="button" class="btn ghost" id="custCancelBtn" style="display:none" onclick="cancelCustomerEdit()">取消修改</button>
+          <button type="submit" class="btn primary" id="custSubmitBtn">保存客户价目单</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>客户价目单</h3>
+      <span id="custHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:80px">序号</th>
+            <th>客户名称</th>
+            <th>日期</th>
+            <th>备注</th>
+            <th class="num">明细条数</th>
+            <th style="width:200px"></th>
+          </tr>
+        </thead>
+        <tbody id="custBody"></tbody>
+      </table>
+    </div>
+
+    <div id="custItemWrap" style="display:none">
+      <div class="form-card">
+        <h3 id="custItemTitle">新增明细<span>当前客户：—</span></h3>
+        <form id="custItemForm" class="form-grid" onsubmit="return saveCustomerItem(event)">
+          <div class="field">
+            <label>序号</label>
+            <input id="ci-no" readonly aria-label="序号（自动生成）">
+          </div>
+          <div class="field">
+            <label>客户品名</label>
+            <input id="ci-name" placeholder="如 大罐" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>单位</label>
+            <input id="ci-unit" placeholder="如 件、箱" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>单价（元）</label>
+            <input id="ci-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label>备注</label>
+            <input id="ci-remark" maxlength="200" placeholder="选填">
+          </div>
+          <div class="form-actions" style="grid-column:1/-1">
+            <span class="form-tip">单价统一保留两位小数，序号按录入顺序自动编码</span>
+            <button type="submit" class="btn primary">保存明细</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="list-head">
+        <h3 id="custItemListTitle">价目明细</h3>
+        <span id="custItemHint">共 0 条</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">序号</th>
+              <th>客户品名</th>
+              <th>单位</th>
+              <th class="num">单价（元）</th>
+              <th>备注</th>
+              <th style="width:132px"></th>
+            </tr>
+          </thead>
+          <tbody id="custItemBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
   </section>
 
   <!-- 报工单 -->
@@ -795,6 +896,8 @@ const WORKER_KEY = 'ceramic_worker_base_v1';
 const REPORT_KEY = 'ceramic_report_v1';
 const DEPT_KEY = 'ceramic_dept_base_v1';
 const PROC_KEY = 'ceramic_proc_base_v1';
+const CUSTOMER_KEY = 'ceramic_customer_v1';
+const CUSTOMER_ITEM_KEY = 'ceramic_customer_item_v1';
 
 /* ---------- 访问密码验证（首次打开需输入；同标签刷新与新开的二级窗口免重复输入） ---------- */
 const ACCESS_PASSWORD = '689689';
@@ -839,7 +942,7 @@ function checkLock(){
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
 const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
 const SUPABASE_ANON_KEY = 'sb_publishable_VapPdD7DRMoAhGboUB2qwA_XQPkKWnq';   // Settings → API → anon public
-const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base', proc: 'proc_base'};
+const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base', proc: 'proc_base', customer: 'customer_base', customeritem: 'customer_item'};
 const db = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -853,12 +956,17 @@ let workerRows = [];
 let reportRows = [];
 let deptRows = [];
 let procRows = [];
+let customerRows = [];
+let customerItemRows = [];
+let curCustomerId = null;
+let custEditIndex = null;
 let editIndex = null;
 let workerEditIndex = null;
 let deptEditIndex = null;
 let procEditIndex = null;
 let workerHasCloudOrd = false; // 云端 worker_base 是否已存在 ord 列（不存在则降级：本地排序、写云端时剥离 ord）
 let reportHasCloudRemark = false; // 云端 report 表是否已存在 remark 列（不存在则剥离 remark，避免写入报错）
+let customerCloudReady = false; // 云端 customer_base / customer_item 表是否已创建（未创建则仅存本地）
 let rpDept = null;
 let rpWorker = null;
 let rpEditIndex = null;
@@ -889,6 +997,8 @@ function saveStore(key, val){
 /* ---------- Supabase 云端读写 ---------- */
 async function cloudUpsert(kind, row){
   if(!db) return;
+  /* 客户价目表的云端表尚未创建时仅存本地，静默跳过，避免弹错 */
+  if((kind === 'customer' || kind === 'customeritem') && !customerCloudReady) return;
   let payload = row;
   if(kind === 'report' && !reportHasCloudRemark){
     const {remark, ...rest} = row;
@@ -906,6 +1016,7 @@ async function cloudUpsert(kind, row){
 
 async function cloudDelete(kind, row){
   if(!db) return;
+  if((kind === 'customer' || kind === 'customeritem') && !customerCloudReady) return;
   const { error } = await db.from(CLOUD_TABLE[kind]).delete().eq('id', row.id);
   if(error) toast('云端删除失败：' + error.message, 'warn');
 }
@@ -961,12 +1072,14 @@ async function fetchAllCloudRows(table, orderCol, ascending = true){
 async function syncFromCloud(){
   if(!db) return;
   try{
-    const [p, w, r, d, pr] = await Promise.all([
+    const [p, w, r, d, pr, c, ci] = await Promise.all([
       fetchAllCloudRows('price_base', 'ord'),
       fetchAllCloudRows('worker_base', 'id'),
       fetchAllCloudRows('report', 'date', false),
       fetchAllCloudRows('dept_base', 'ord'),
-      fetchAllCloudRows('proc_base', 'ord')
+      fetchAllCloudRows('proc_base', 'ord'),
+      fetchAllCloudRows('customer_base', 'date', false),
+      fetchAllCloudRows('customer_item', 'id')
     ]);
     const err = p.error || w.error || r.error;
     if(err) throw err;
@@ -1025,11 +1138,38 @@ async function syncFromCloud(){
       }
     }
 
+    /* 客户价目表：云端表未创建时忽略，不影响其他数据同步 */
+    if(!c.error && !ci.error){
+      customerCloudReady = true;
+      if(!c.data.length && customerRows.length){
+        await db.from('customer_base').upsert(customerRows);
+        if(customerItemRows.length){
+          await db.from('customer_item').upsert(customerItemRows.map(it => ({
+            id: it.id, customer_id: it.customerId, name: it.name, unit: it.unit, price: it.price, remark: it.remark
+          })));
+        }
+      }else if(c.data.length){
+        customerRows = c.data.map(x => ({id: x.id, name: x.name, date: x.date || '', remark: x.remark || ''}));
+        saveStore(CUSTOMER_KEY, customerRows);
+      }
+    }
+    if(!ci.error && ci.data.length){
+      customerItemRows = ci.data.map(x => ({
+        id: x.id, customerId: x.customer_id, name: x.name, unit: x.unit || '',
+        price: Number(x.price) || 0, remark: x.remark || ''
+      }));
+      saveStore(CUSTOMER_ITEM_KEY, customerItemRows);
+    }
+    if(!customerRows.some(c => c.id === curCustomerId)){
+      curCustomerId = customerRows.length ? customerRows[0].id : null;
+    }
+
     rebuildDepts();
     renderPrice();
     renderWorker();
     renderDept();
     renderProc();
+    renderCustomer();
     renderReportPanel();
     refreshSalaryFilters();
     refreshQueryProcs();
@@ -1060,6 +1200,7 @@ function updateCount(){
   else if(STANDALONE === 'worker') chip.textContent = `共 ${workerRows.length} 条`;
   else if(STANDALONE === 'dept') chip.textContent = `共 ${deptRows.length} 条`;
   else if(STANDALONE === 'proc') chip.textContent = `共 ${procRows.length} 条`;
+  else if(STANDALONE === 'customer') chip.textContent = `共 ${customerRows.length} 条`;
   else if(STANDALONE === 'report') chip.textContent = `共 ${reportRows.length} 条`;
   else if(STANDALONE === 'base') chip.textContent = `工价表 ${priceRows.length} 条 · 工序表 ${procRows.length} 条 · 工人表 ${workerRows.length} 条`;
   else if(STANDALONE === 'query') chip.textContent = `共 ${reportRows.length} 条`;
@@ -1070,7 +1211,7 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','reportlist','prodcheck'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','reportlist','prodcheck'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -1095,11 +1236,11 @@ function setupMode(){
     prodcheckOpen = true;
   }else{
     document.getElementById('panel-base').classList.add('active');
-    if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept' || STANDALONE === 'proc') baseKind = STANDALONE;
+    if(STANDALONE === 'price' || STANDALONE === 'worker' || STANDALONE === 'dept' || STANDALONE === 'proc' || STANDALONE === 'customer') baseKind = STANDALONE;
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -1130,6 +1271,11 @@ function baseHomeHtml(){
         <span class="nav-sub">序号 · 生产车间 · 工序 · 工人 · 是否离职</span>
         <span class="nav-meta">${workerRows.length} 条记录 ›</span>
       </button>
+      <button type="button" class="nav-card" onclick="openBaseWindow('customer')">
+        <span class="nav-name">客户价目表</span>
+        <span class="nav-sub">客户名称 · 日期 · 备注 · 客户品名 · 单位 · 单价</span>
+        <span class="nav-meta">${customerRows.length} 条记录 ›</span>
+      </button>
     </div>`;
 }
 
@@ -1145,6 +1291,7 @@ function renderBasePanel(){
   document.getElementById('panel-worker').classList.toggle('active', baseKind === 'worker');
   document.getElementById('panel-dept').classList.toggle('active', baseKind === 'dept');
   document.getElementById('panel-proc').classList.toggle('active', baseKind === 'proc');
+  document.getElementById('panel-customer').classList.toggle('active', baseKind === 'customer');
   view.style.display = baseKind ? 'none' : '';
   if(!baseKind) view.innerHTML = baseHomeHtml();
 }
@@ -2083,6 +2230,168 @@ async function delProc(i){
   toast('已删除该条记录', null, {kind:'proc', index:i, item});
 }
 
+/* ---------- 客户价目表 ---------- */
+function setCustomerMode(editing){
+  document.getElementById('custFormTitle').firstChild.textContent = editing ? '修改客户价目单' : '新增客户价目单';
+  document.getElementById('custSubmitBtn').textContent = editing ? '保存修改' : '保存客户价目单';
+  document.getElementById('custCancelBtn').style.display = editing ? '' : 'none';
+}
+
+function renderCustomer(){
+  const body = document.getElementById('custBody');
+  if(!body) return;
+  body.innerHTML = customerRows.length ? customerRows.map((c, i) => {
+    const n = customerItemRows.filter(it => it.customerId === c.id).length;
+    const active = curCustomerId === c.id;
+    return `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td>${esc(c.name)}</td>
+        <td>${esc(c.date || '')}</td>
+        <td>${esc(c.remark || '')}</td>
+        <td class="num">${n}</td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="openCustomerItems('${esc(c.id)}')">${active ? '正在维护' : '维护明细'}</button>
+          <button type="button" class="link-btn" onclick="editCustomer(${i})">修改</button>
+          <button type="button" class="link-btn del" onclick="delCustomer(${i})">删除</button>
+        </td>
+      </tr>`;
+  }).join('') : '<tr><td colspan="6"><div class="empty">暂无客户价目单，请在上方新增。</div></td></tr>';
+  document.getElementById('custHint').textContent = `共 ${customerRows.length} 条`;
+  renderCustomerItems();
+}
+
+function renderCustomerItems(){
+  const wrap = document.getElementById('custItemWrap');
+  if(!wrap) return;
+  const cur = customerRows.find(c => c.id === curCustomerId);
+  if(!cur){ wrap.style.display = 'none'; return; }
+  wrap.style.display = '';
+  document.getElementById('custItemTitle').firstChild.textContent = '新增明细';
+  document.querySelector('#custItemTitle span').textContent = `当前客户：${cur.name}${cur.date ? '（' + cur.date + '）' : ''}`;
+  const list = customerItemRows.filter(it => it.customerId === cur.id);
+  document.getElementById('custItemBody').innerHTML = list.length ? list.map((it, i) => `
+    <tr>
+      <td class="num">${i + 1}</td>
+      <td>${esc(it.name)}</td>
+      <td>${esc(it.unit || '')}</td>
+      <td class="num">${(Number(it.price) || 0).toFixed(2)}</td>
+      <td>${esc(it.remark || '')}</td>
+      <td class="num"><button type="button" class="link-btn del" onclick="delCustomerItem('${esc(it.id)}')">删除</button></td>
+    </tr>`).join('') : '<tr><td colspan="6"><div class="empty">该客户暂无价目明细，请在上方添加。</div></td></tr>';
+  document.getElementById('custItemHint').textContent = `共 ${list.length} 条`;
+  document.getElementById('ci-no').value = list.length + 1;
+}
+
+function openCustomerItems(id){
+  curCustomerId = id;
+  renderCustomer();
+}
+
+function editCustomer(i){
+  const c = customerRows[i];
+  if(!c) return;
+  custEditIndex = i;
+  document.getElementById('c-name').value = c.name || '';
+  document.getElementById('c-date').value = c.date || todayStr();
+  document.getElementById('c-remark').value = c.remark || '';
+  setCustomerMode(true);
+  document.getElementById('c-name').focus();
+}
+
+function cancelCustomerEdit(){
+  custEditIndex = null;
+  document.getElementById('c-name').value = '';
+  document.getElementById('c-date').value = todayStr();
+  document.getElementById('c-remark').value = '';
+  setCustomerMode(false);
+}
+
+function saveCustomer(ev){
+  ev.preventDefault();
+  const name = document.getElementById('c-name').value.trim();
+  const date = document.getElementById('c-date').value || todayStr();
+  const remark = document.getElementById('c-remark').value.trim();
+  if(!name){ toast('请填写客户名称', 'warn'); return false; }
+  let item;
+  if(custEditIndex !== null){
+    const old = customerRows[custEditIndex];
+    item = {id: old.id, name, date, remark};
+    customerRows[custEditIndex] = item;
+  }else{
+    item = {id: uid(), name, date, remark};
+    customerRows.push(item);
+  }
+  saveStore(CUSTOMER_KEY, customerRows);
+  cloudUpsert('customer', item);
+  if(curCustomerId === null) curCustomerId = item.id;
+  custEditIndex = null;
+  setCustomerMode(false);
+  document.getElementById('c-name').value = '';
+  document.getElementById('c-date').value = todayStr();
+  document.getElementById('c-remark').value = '';
+  renderCustomer();
+  toast('客户价目单已保存');
+  return false;
+}
+
+async function delCustomer(i){
+  const c = customerRows[i];
+  if(!c) return;
+  const items = customerItemRows.filter(it => it.customerId === c.id);
+  if(!await askConfirm(`确定删除客户「${c.name}」的价目单吗？其下 ${items.length} 条明细将一并删除。`)) return;
+  customerRows.splice(i, 1);
+  customerItemRows = customerItemRows.filter(it => it.customerId !== c.id);
+  if(curCustomerId === c.id) curCustomerId = customerRows.length ? customerRows[0].id : null;
+  if(custEditIndex !== null){
+    if(custEditIndex === i) cancelCustomerEdit();
+    else if(custEditIndex > i) custEditIndex--;
+  }
+  saveStore(CUSTOMER_KEY, customerRows);
+  saveStore(CUSTOMER_ITEM_KEY, customerItemRows);
+  cloudDelete('customer', c);
+  items.forEach(it => cloudDelete('customeritem', it));
+  renderCustomer();
+  toast('已删除该客户价目单');
+}
+
+function saveCustomerItem(ev){
+  ev.preventDefault();
+  const cur = customerRows.find(c => c.id === curCustomerId);
+  if(!cur){ toast('请先在列表中选择要维护的客户价目单', 'warn'); return false; }
+  const name = document.getElementById('ci-name').value.trim();
+  const unit = document.getElementById('ci-unit').value.trim();
+  const priceRaw = document.getElementById('ci-price').value.trim();
+  const price = Number(priceRaw);
+  const remark = document.getElementById('ci-remark').value.trim();
+  if(!name){ toast('请填写客户品名', 'warn'); return false; }
+  if(priceRaw === '' || !isFinite(price) || price < 0){ toast('请填写正确的单价', 'warn'); return false; }
+  const item = {id: uid(), customerId: cur.id, name, unit, price: Math.round(price * 100) / 100, remark};
+  customerItemRows.push(item);
+  saveStore(CUSTOMER_ITEM_KEY, customerItemRows);
+  cloudUpsert('customeritem', {id: item.id, customer_id: item.customerId, name: item.name, unit: item.unit, price: item.price, remark: item.remark});
+  document.getElementById('ci-name').value = '';
+  document.getElementById('ci-unit').value = '';
+  document.getElementById('ci-price').value = '';
+  document.getElementById('ci-remark').value = '';
+  renderCustomer();
+  document.getElementById('ci-name').focus();
+  toast('明细已保存');
+  return false;
+}
+
+async function delCustomerItem(id){
+  const idx = customerItemRows.findIndex(it => it.id === id);
+  if(idx < 0) return;
+  const item = customerItemRows[idx];
+  if(!await askConfirm(`确定删除「${item.name}」这条价格明细吗？`)) return;
+  customerItemRows.splice(idx, 1);
+  saveStore(CUSTOMER_ITEM_KEY, customerItemRows);
+  cloudDelete('customeritem', item);
+  renderCustomer();
+  toast('已删除该条明细');
+}
+
 /* ---------- 报工单 ---------- */
 function todayStr(){
   const n = new Date(), p = v => String(v).padStart(2, '0');
@@ -3014,11 +3323,18 @@ function reloadData(){
   }
   normalizeProcOrder();
   normalizeWorkerOrder();
+  customerRows = loadStore(CUSTOMER_KEY).map(r => ({id: r.id || uid(), name: r.name, date: r.date || '', remark: r.remark || ''}));
+  customerItemRows = loadStore(CUSTOMER_ITEM_KEY).map(r => ({
+    id: r.id || uid(), customerId: r.customerId, name: r.name, unit: r.unit || '',
+    price: Number(r.price) || 0, remark: r.remark || ''
+  }));
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
   saveStore(DEPT_KEY, deptRows);
   saveStore(PROC_KEY, procRows);
+  saveStore(CUSTOMER_KEY, customerRows);
+  saveStore(CUSTOMER_ITEM_KEY, customerItemRows);
   rebuildDepts();
 }
 
@@ -3039,6 +3355,7 @@ renderPrice();
 renderWorker();
 renderDept();
 renderProc();
+renderCustomer();
 renderReportPanel();
 setupRowDnD('procBody', () => procRows, PROC_KEY, 'proc', sortProcRows,
   () => { if(procEditIndex !== null){ procEditIndex = null; document.getElementById('proc-name').value = ''; setProcMode(false); } },
@@ -3060,6 +3377,7 @@ document.getElementById('pc-from').value = monthStartStr();
 document.getElementById('pc-to').value = todayStr();
 document.getElementById('rl-from').value = monthStartStr();
 document.getElementById('rl-to').value = todayStr();
+document.getElementById('c-date').value = todayStr();
 refreshProductCheckNames();
 refreshSalaryFilters();
 refreshQueryNames();
