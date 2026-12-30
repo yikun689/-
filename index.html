@@ -3753,6 +3753,7 @@ function openDeliveryPrintWindow(id){
 <div class="sheet">
   <h1>送 货 单</h1>
   <div class="meta">
+    <span>送货单号：${esc(doc.no || '')}</span>
     <span>客户名称：${esc(doc.customerName || '')}</span>
     <span>发货日期：${esc(doc.date || '')}</span>
   </div>
