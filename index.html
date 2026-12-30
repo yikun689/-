@@ -589,6 +589,11 @@ html.unlocked #lockMask{display:none}
         <span class="nav-sub">送货单号自动编号 · 客户名称 · 送货日期 · 发货明细</span>
         <span class="nav-meta" id="dcCountMeta">共 0 条送货单 ›</span>
       </button>
+      <button type="button" class="nav-card" onclick="openReceiptWindow('#rcFormCard')">
+        <span class="nav-name">收款单</span>
+        <span class="nav-sub">收款单号自动编号 · 客户名称 · 收款日期 · 收款明细</span>
+        <span class="nav-meta" id="rcCountMeta">共 0 条收款单 ›</span>
+      </button>
       <button type="button" class="nav-card" onclick="openSalesOrderListWindow()">
         <span class="nav-name">销售订单列表</span>
         <span class="nav-sub">客户 / 订单号 / 日期 / 行状态筛选 · 已发货与未发货数量 · 批量改行状态</span>
@@ -1242,6 +1247,8 @@ html.unlocked #lockMask{display:none}
             <th class="num">金额（元）</th>
             <th>行状态</th>
             <th>明细备注</th>
+            <th class="num">已收款数量</th>
+            <th class="num">未收款数量</th>
           </tr>
           <tr class="filter-row">
             <th></th>
@@ -1252,10 +1259,150 @@ html.unlocked #lockMask{display:none}
             <th><select id="dvl-status" onchange="renderDeliveryList()">
               <option value="">全部状态</option><option value="未收款">未收款</option><option value="已收款">已收款</option>
             </select></th>
-            <th></th>
+            <th></th><th></th>
+            <th><select id="dvl-remain" onchange="renderDeliveryList()">
+              <option value="">全部</option><option value="gt">未收款数量&gt;0</option><option value="le">未收款数量≤0</option>
+            </select></th>
           </tr>
         </thead>
         <tbody id="dvlBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 收款单（销售模块二级窗口） -->
+  <section class="panel" id="panel-receipt">
+    <h2 class="panel-title">收款单</h2>
+    <p class="panel-desc">收款单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号；在列表中点「维护明细」在新窗口录入收款明细，明细只能参照未收款状态的送货行。</p>
+
+    <div class="form-card" id="rcFormCard">
+      <h3 id="rcFormTitle">新增收款单<span>收款单号自动生成</span></h3>
+      <form id="rcForm" class="form-grid" onsubmit="return saveReceipt(event)">
+        <div class="field">
+          <label>收款单号</label>
+          <input id="rc-no" readonly placeholder="保存后自动生成">
+        </div>
+        <div class="field">
+          <label>客户名称</label>
+          <select id="rc-customer"></select>
+        </div>
+        <div class="field">
+          <label>收款日期</label>
+          <input id="rc-date" type="date">
+        </div>
+        <div class="field">
+          <label>备注</label>
+          <input id="rc-remark" maxlength="200" placeholder="选填">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">保存后下方列表实时刷新，可继续维护该收款单的收款明细</span>
+          <button type="button" class="btn ghost" id="rcCancelBtn" style="display:none" onclick="cancelReceiptEdit()">取消修改</button>
+          <button type="submit" class="btn primary" id="rcSubmitBtn">保存收款单</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="rcListBlock">
+      <div class="list-head">
+        <h3>收款单列表</h3>
+        <span id="rcHint">共 0 条</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">序号</th>
+              <th>收款单号</th>
+              <th>客户名称</th>
+              <th>收款日期</th>
+              <th>备注</th>
+              <th class="num">明细条数</th>
+              <th style="width:200px"></th>
+            </tr>
+          </thead>
+          <tbody id="rcBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 收款单明细（三级窗口） -->
+  <section class="panel" id="panel-receiptitem">
+    <h2 class="panel-title" id="riPageTitle">收款单明细</h2>
+    <p class="panel-desc" id="riDesc">—</p>
+
+    <div class="form-card">
+      <h3 id="riFormTitle">新增收款明细<span>选择来源送货行自动带出未收款数量</span></h3>
+      <form id="riForm" class="form-grid four" onsubmit="return saveReceiptItem(event)">
+        <div class="field">
+          <label>序号</label>
+          <input id="ri-no" readonly aria-label="序号（自动生成）">
+        </div>
+        <div class="field" style="grid-column:span 2">
+          <label>来源送货单号</label>
+          <select id="ri-source" onchange="onReceiptSourceChange()"></select>
+        </div>
+        <div class="field">
+          <label>来源序号</label>
+          <input id="ri-seq" readonly placeholder="按送货行带出">
+        </div>
+        <div class="field">
+          <label>客户品名</label>
+          <input id="ri-name" readonly placeholder="按送货行带出">
+        </div>
+        <div class="field">
+          <label>单位</label>
+          <input id="ri-unit" readonly placeholder="按送货行带出">
+        </div>
+        <div class="field">
+          <label>单价（元）</label>
+          <input id="ri-price" readonly placeholder="0.00">
+        </div>
+        <div class="field">
+          <label>未收款数量</label>
+          <input id="ri-remain" readonly placeholder="0">
+        </div>
+        <div class="field">
+          <label>数量</label>
+          <input id="ri-qty" type="number" min="0" step="any" inputmode="decimal" placeholder="0" oninput="calcReceiptItem()">
+        </div>
+        <div class="field">
+          <label>金额（元）</label>
+          <input id="ri-amount" readonly placeholder="0.00">
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label>备注</label>
+          <input id="ri-remark" maxlength="200" placeholder="选填">
+        </div>
+        <div class="form-actions" style="grid-column:1/-1">
+          <span class="form-tip">未收款数量 = 送货数量 − 已收款数量；选择来源送货行后自动带入本次收款数量，金额 = 单价 × 数量</span>
+          <button type="button" class="btn ghost" id="riCancelBtn" style="display:none" onclick="cancelReceiptItemEdit()">取消修改</button>
+          <button type="submit" class="btn primary">保存明细</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="list-head">
+      <h3>收款明细</h3>
+      <span id="riHint">共 0 条</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:70px">序号</th>
+            <th>来源送货单号</th>
+            <th class="num">来源序号</th>
+            <th>客户品名</th>
+            <th>单位</th>
+            <th class="num">单价（元）</th>
+            <th class="num">数量</th>
+            <th class="num">金额（元）</th>
+            <th>备注</th>
+            <th style="width:140px"></th>
+          </tr>
+        </thead>
+        <tbody id="riBody"></tbody>
       </table>
     </div>
   </section>
@@ -1382,6 +1529,8 @@ const SALES_KEY = 'ceramic_sales_order_v1';
 const SALES_ITEM_KEY = 'ceramic_sales_item_v1';
 const DELIVERY_KEY = 'ceramic_delivery_v1';
 const DELIVERY_ITEM_KEY = 'ceramic_delivery_item_v1';
+const RECEIPT_KEY = 'ceramic_receipt_v1';
+const RECEIPT_ITEM_KEY = 'ceramic_receipt_item_v1';
 
 /* ---------- 访问密码验证（首次打开需输入；同标签刷新与新开的二级窗口免重复输入） ---------- */
 const ACCESS_PASSWORD = '689689';
@@ -1426,7 +1575,7 @@ function checkLock(){
 /* ---------- Supabase 连接配置（填入后自动启用云端存储） ---------- */
 const SUPABASE_URL = 'https://rdebngwpogshxxerwbzw.supabase.co';        // 项目根地址，不要带 /rest/v1
 const SUPABASE_ANON_KEY = 'sb_publishable_VapPdD7DRMoAhGboUB2qwA_XQPkKWnq';   // Settings → API → anon public
-const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base', proc: 'proc_base', customer: 'customer_base', customeritem: 'customer_item', salesorder: 'sales_order', salesitem: 'sales_item', delivery: 'delivery', deliveryitem: 'delivery_item'};
+const CLOUD_TABLE = {price: 'price_base', worker: 'worker_base', report: 'report', dept: 'dept_base', proc: 'proc_base', customer: 'customer_base', customeritem: 'customer_item', salesorder: 'sales_order', salesitem: 'sales_item', delivery: 'delivery', deliveryitem: 'delivery_item', receipt: 'receipt', receiptitem: 'receipt_item'};
 const db = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
@@ -1452,6 +1601,11 @@ let siEditId = null;
 let soDetailOrderId = null;
 let deliveries = [];
 let deliveryItems = [];
+let receipts = [];
+let receiptItems = [];
+let curReceiptId = null;
+let rcEditIndex = null;
+let riEditId = null;
 let olSel = new Set();
 let olVisibleOrderIds = [];
 let dvlSel = new Set();
@@ -1468,6 +1622,7 @@ let reportHasCloudRemark = false; // 云端 report 表是否已存在 remark 列
 let customerCloudReady = false; // 云端 customer_base / customer_item 表是否已创建（未创建则仅存本地）
 let salesCloudReady = false; // 云端 sales_order / sales_item 表是否已创建（未创建则仅存本地）
 let deliveryCloudReady = false; // 云端 delivery / delivery_item 表是否已创建（未创建则仅存本地）
+let receiptCloudReady = false; // 云端 receipt / receipt_item 表是否已创建（未创建则仅存本地）
 let rpDept = null;
 let rpWorker = null;
 let rpEditIndex = null;
@@ -1502,6 +1657,7 @@ async function cloudUpsert(kind, row){
   if((kind === 'customer' || kind === 'customeritem') && !customerCloudReady) return;
   if((kind === 'salesorder' || kind === 'salesitem') && !salesCloudReady) return;
   if((kind === 'delivery' || kind === 'deliveryitem') && !deliveryCloudReady) return;
+  if((kind === 'receipt' || kind === 'receiptitem') && !receiptCloudReady) return;
   let payload = row;
   if(kind === 'report' && !reportHasCloudRemark){
     const {remark, ...rest} = row;
@@ -1522,6 +1678,7 @@ async function cloudDelete(kind, row){
   if((kind === 'customer' || kind === 'customeritem') && !customerCloudReady) return;
   if((kind === 'salesorder' || kind === 'salesitem') && !salesCloudReady) return;
   if((kind === 'delivery' || kind === 'deliveryitem') && !deliveryCloudReady) return;
+  if((kind === 'receipt' || kind === 'receiptitem') && !receiptCloudReady) return;
   const { error } = await db.from(CLOUD_TABLE[kind]).delete().eq('id', row.id);
   if(error) toast('云端删除失败：' + error.message, 'warn');
 }
@@ -1577,7 +1734,7 @@ async function fetchAllCloudRows(table, orderCol, ascending = true){
 async function syncFromCloud(){
   if(!db) return;
   try{
-    const [p, w, r, d, pr, c, ci, so, si, dv, dvi] = await Promise.all([
+    const [p, w, r, d, pr, c, ci, so, si, dv, dvi, rc, rci] = await Promise.all([
       fetchAllCloudRows('price_base', 'ord'),
       fetchAllCloudRows('worker_base', 'id'),
       fetchAllCloudRows('report', 'date', false),
@@ -1588,7 +1745,9 @@ async function syncFromCloud(){
       fetchAllCloudRows('sales_order', 'date', false),
       fetchAllCloudRows('sales_item', 'id'),
       fetchAllCloudRows('delivery', 'date', false),
-      fetchAllCloudRows('delivery_item', 'id')
+      fetchAllCloudRows('delivery_item', 'id'),
+      fetchAllCloudRows('receipt', 'date', false),
+      fetchAllCloudRows('receipt_item', 'id')
     ]);
     const err = p.error || w.error || r.error;
     if(err) throw err;
@@ -1741,6 +1900,41 @@ async function syncFromCloud(){
       curDeliveryId = null;
     }
 
+    /* 收款单：云端表未创建时忽略，不影响其他数据同步 */
+    if(!rc.error && !rci.error){
+      receiptCloudReady = true;
+      if(!rc.data.length && receipts.length){
+        await db.from('receipt').upsert(receipts.map(o => ({
+          id: o.id, no: o.no, customer_id: o.customerId, customer_name: o.customerName, date: o.date || null, remark: o.remark
+        })));
+        if(receiptItems.length){
+          await db.from('receipt_item').upsert(receiptItems.map(it => ({
+            id: it.id, receipt_id: it.receiptId, delivery_id: it.deliveryId, delivery_no: it.deliveryNo,
+            delivery_item_id: it.deliveryItemId, seq_no: it.seqNo, name: it.name, unit: it.unit,
+            price: it.price, qty: it.qty, amount: it.amount, remark: it.remark
+          })));
+        }
+      }else if(rc.data.length){
+        receipts = rc.data.map(x => ({
+          id: x.id, no: x.no || '', customerId: x.customer_id || '', customerName: x.customer_name || '',
+          date: x.date || '', remark: x.remark || ''
+        }));
+        saveStore(RECEIPT_KEY, receipts);
+      }
+    }
+    if(!rci.error && rci.data.length){
+      receiptItems = rci.data.map(x => ({
+        id: x.id, receiptId: x.receipt_id, deliveryId: x.delivery_id || '', deliveryNo: x.delivery_no || '',
+        deliveryItemId: x.delivery_item_id || '', seqNo: Number(x.seq_no) || 0, name: x.name || '',
+        unit: x.unit || '', price: Number(x.price) || 0, qty: Number(x.qty) || 0,
+        amount: Number(x.amount) || 0, remark: x.remark || ''
+      }));
+      saveStore(RECEIPT_ITEM_KEY, receiptItems);
+    }
+    if(!receipts.some(o => o.id === curReceiptId)){
+      curReceiptId = null;
+    }
+
     rebuildDepts();
     renderPrice();
     renderWorker();
@@ -1749,6 +1943,7 @@ async function syncFromCloud(){
     renderCustomer();
     renderSales();
     renderDelivery();
+    renderReceipt();
     renderOrderList();
     renderDeliveryList();
     renderReportPanel();
@@ -1787,6 +1982,8 @@ function updateCount(){
   else if(STANDALONE === 'salesmanage') chip.textContent = `共 ${salesOrders.length} 条`;
   else if(STANDALONE === 'delivery') chip.textContent = `共 ${deliveries.length} 条`;
   else if(STANDALONE === 'deliveryitem') chip.textContent = `共 ${deliveryItems.filter(it => it.deliveryId === curDeliveryId).length} 条`;
+  else if(STANDALONE === 'receipt') chip.textContent = `共 ${receipts.length} 条`;
+  else if(STANDALONE === 'receiptitem') chip.textContent = `共 ${receiptItems.filter(it => it.receiptId === curReceiptId).length} 条`;
   else if(STANDALONE === 'orderlist') chip.textContent = `共 ${salesItems.length} 行`;
   else if(STANDALONE === 'dvlist') chip.textContent = `共 ${deliveryItems.length} 行`;
   else if(STANDALONE === 'saleshome') chip.textContent = `共 ${salesOrders.length} 条订单`;
@@ -1802,7 +1999,7 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesmanage','saleshome','delivery','deliveryitem','reporthome','reportlist','prodcheck','orderlist','dvlist'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesmanage','saleshome','delivery','deliveryitem','receipt','receiptitem','reporthome','reportlist','prodcheck','orderlist','dvlist'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -1822,6 +2019,10 @@ function setupMode(){
     document.getElementById('panel-delivery').classList.add('active');
   }else if(STANDALONE === 'deliveryitem'){
     document.getElementById('panel-deliveryitem').classList.add('active');
+  }else if(STANDALONE === 'receipt'){
+    document.getElementById('panel-receipt').classList.add('active');
+  }else if(STANDALONE === 'receiptitem'){
+    document.getElementById('panel-receiptitem').classList.add('active');
   }else if(STANDALONE === 'orderlist'){
     document.getElementById('panel-orderlist').classList.add('active');
   }else if(STANDALONE === 'dvlist'){
@@ -1848,7 +2049,7 @@ function setupMode(){
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesmanage:'销售订单', saleshome:'销售模块', delivery:'送货单', deliveryitem:'送货单明细', reporthome:'报表查看', orderlist:'销售订单列表', dvlist:'发货单列表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesmanage:'销售订单', saleshome:'销售模块', delivery:'送货单', deliveryitem:'送货单明细', receipt:'收款单', receiptitem:'收款单明细', reporthome:'报表查看', orderlist:'销售订单列表', dvlist:'发货单列表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -3844,6 +4045,385 @@ function rmbUpper(num){
 }
 
 /* 打印 / 另存 PDF 版送货单 */
+/* ---------- 收款单 ---------- */
+function genReceiptNo(){
+  const d = new Date();
+  const prefix = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+  let max = 0;
+  receipts.forEach(o => {
+    const m = /^(\d{6})(\d{3,})$/.exec(o.no || '');
+    if(m && m[1] === prefix) max = Math.max(max, parseInt(m[2], 10) || 0);
+  });
+  return prefix + String(max + 1).padStart(3, '0');
+}
+
+function refreshReceiptCustomerOptions(){
+  const sel = document.getElementById('rc-customer');
+  if(!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">请选择客户</option>' + customerRows.map(c =>
+    `<option value="${esc(c.id)}">${esc(c.name)}${c.date ? '（' + esc(c.date) + '）' : ''}</option>`).join('');
+  if(customerRows.some(c => c.id === cur)) sel.value = cur;
+}
+
+function setReceiptMode(editing){
+  const titleEl = document.getElementById('rcFormTitle');
+  const submitEl = document.getElementById('rcSubmitBtn');
+  if(titleEl) titleEl.firstChild.textContent = editing ? '修改收款单' : '新增收款单';
+  if(submitEl) submitEl.textContent = editing ? '保存修改' : '保存收款单';
+  const cancelEl = document.getElementById('rcCancelBtn');
+  if(cancelEl) cancelEl.style.display = editing ? '' : 'none';
+}
+
+function renderReceipt(){
+  const body = document.getElementById('rcBody');
+  if(!body) return;
+  refreshReceiptCustomerOptions();
+  const meta = document.getElementById('rcCountMeta');
+  if(meta) meta.textContent = `共 ${receipts.length} 条收款单 ›`;
+  body.innerHTML = receipts.length ? receipts.map((o, i) => {
+    const n = receiptItems.filter(it => it.receiptId === o.id).length;
+    return `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td><button type="button" class="link-btn" onclick="openReceiptItemsWindow('${esc(o.id)}')">${esc(o.no)}</button></td>
+        <td>${esc(o.customerName || '')}</td>
+        <td>${esc(o.date || '')}</td>
+        <td>${esc(o.remark || '')}</td>
+        <td class="num">${n}</td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="openReceiptItemsWindow('${esc(o.id)}')">维护明细</button>
+          <button type="button" class="link-btn" onclick="openReceiptEditWindow('${esc(o.id)}')">修改</button>
+          <button type="button" class="link-btn del" onclick="delReceipt('${esc(o.id)}')">删除</button>
+        </td>
+      </tr>`;
+  }).join('') : '<tr><td colspan="7"><div class="empty">暂无收款单，请在上方新增。</div></td></tr>';
+  document.getElementById('rcHint').textContent = `共 ${receipts.length} 条`;
+}
+
+function openReceiptWindow(hash){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=receipt&_t=' + Date.now() + authQuery() + (hash || ''), '_blank', 'width=980,height=860');
+}
+
+function openReceiptEditWindow(id){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=receipt&eid=' + encodeURIComponent(id) + '&_t=' + Date.now() + authQuery() + '#rcFormCard', '_blank', 'width=980,height=860');
+}
+
+function editReceiptById(id){
+  const idx = receipts.findIndex(o => o.id === id);
+  if(idx < 0) return;
+  const o = receipts[idx];
+  rcEditIndex = idx;
+  document.getElementById('rc-no').value = o.no || '';
+  document.getElementById('rc-customer').value = o.customerId || '';
+  document.getElementById('rc-date').value = o.date || todayStr();
+  document.getElementById('rc-remark').value = o.remark || '';
+  setReceiptMode(true);
+  const card = document.getElementById('rcFormCard');
+  if(card) card.scrollIntoView({block: 'start'});
+}
+
+function cancelReceiptEdit(){
+  rcEditIndex = null;
+  setReceiptMode(false);
+  document.getElementById('rc-no').value = '';
+  document.getElementById('rc-date').value = todayStr();
+  document.getElementById('rc-remark').value = '';
+  document.getElementById('rc-customer').value = '';
+}
+
+function saveReceipt(ev){
+  ev.preventDefault();
+  const custId = document.getElementById('rc-customer').value;
+  const cust = customerRows.find(c => c.id === custId);
+  const date = document.getElementById('rc-date').value || todayStr();
+  const remark = document.getElementById('rc-remark').value.trim();
+  if(!cust){ toast('请选择客户名称', 'warn'); return false; }
+  let row;
+  if(rcEditIndex !== null){
+    const old = receipts[rcEditIndex];
+    const hasItems = receiptItems.some(it => it.receiptId === old.id);
+    if(hasItems && old.customerId !== cust.id){
+      toast('该收款单已有收款明细，不能更换客户名称', 'warn');
+      return false;
+    }
+    row = {id: old.id, no: old.no, customerId: cust.id, customerName: cust.name, date, remark};
+    receipts[rcEditIndex] = row;
+  }else{
+    row = {id: uid(), no: genReceiptNo(), customerId: cust.id, customerName: cust.name, date, remark};
+    receipts.push(row);
+  }
+  saveStore(RECEIPT_KEY, receipts);
+  cloudUpsert('receipt', {id: row.id, no: row.no, customer_id: row.customerId, customer_name: row.customerName, date: row.date, remark: row.remark});
+  rcEditIndex = null;
+  setReceiptMode(false);
+  document.getElementById('rc-no').value = '';
+  document.getElementById('rc-date').value = todayStr();
+  document.getElementById('rc-remark').value = '';
+  document.getElementById('rc-customer').value = '';
+  renderReceipt();
+  toast(`收款单已保存（收款单号 ${row.no}）`);
+  return false;
+}
+
+async function delReceipt(id){
+  const i = receipts.findIndex(o => o.id === id);
+  if(i < 0) return;
+  const o = receipts[i];
+  const items = receiptItems.filter(it => it.receiptId === o.id);
+  if(!await askConfirm(`确定删除收款单「${o.no}」吗？其下 ${items.length} 条收款明细将一并删除。`)) return;
+  receipts.splice(i, 1);
+  receiptItems = receiptItems.filter(it => it.receiptId !== o.id);
+  if(curReceiptId === o.id) curReceiptId = null;
+  if(riEditId && !receiptItems.some(it => it.id === riEditId)) riEditId = null;
+  if(rcEditIndex !== null){
+    if(rcEditIndex === i) cancelReceiptEdit();
+    else if(rcEditIndex > i) rcEditIndex--;
+  }
+  saveStore(RECEIPT_KEY, receipts);
+  saveStore(RECEIPT_ITEM_KEY, receiptItems);
+  cloudDelete('receipt', o);
+  items.forEach(it => cloudDelete('receiptitem', it));
+  renderReceipt();
+  toast('已删除该收款单');
+}
+
+function openReceiptItemsWindow(id){
+  const base = location.href.split('#')[0].split('?')[0];
+  const url = base + '?table=receiptitem&rid=' + encodeURIComponent(id) + '&_t=' + Date.now() + authQuery();
+  window.open(url, '_blank', 'width=1080,height=860');
+}
+
+/* 送货行已收款数量 = 该送货行在所有收款明细中的数量合计（排除指定明细） */
+function receiptCollectedQty(deliveryItemId, excludeId){
+  return receiptItems.reduce((sum, it) => {
+    if(it.deliveryItemId !== deliveryItemId || it.id === excludeId) return sum;
+    return sum + (Number(it.qty) || 0);
+  }, 0);
+}
+
+/* 未收款数量 = 送货数量 − 已收款数量 */
+function receiptRemainQty(deliveryItem, excludeId){
+  if(!deliveryItem) return 0;
+  const remain = (Number(deliveryItem.qty) || 0) - receiptCollectedQty(deliveryItem.id, excludeId);
+  return Math.round(remain * 100) / 100;
+}
+
+function deliveryItemSeq(deliveryId, itemId){
+  return deliveryItems.filter(x => x.deliveryId === deliveryId).findIndex(x => x.id === itemId) + 1;
+}
+
+function receiptSourceRows(doc){
+  const rows = [];
+  if(!doc) return rows;
+  deliveries.forEach(d => {
+    if(d.customerId !== doc.customerId) return;
+    deliveryItems.filter(it => it.deliveryId === d.id).forEach(it => {
+      if((it.status || '未收款') === '已收款') return;
+      const remain = receiptRemainQty(it, riEditId);
+      if(remain <= 0) return;
+      rows.push({doc: d, item: it, seq: deliveryItemSeq(d.id, it.id), remain});
+    });
+  });
+  return rows;
+}
+
+function refreshReceiptSourceOptions(){
+  const sel = document.getElementById('ri-source');
+  if(!sel) return;
+  const doc = receipts.find(o => o.id === curReceiptId) || null;
+  const cur = sel.value;
+  const rows = receiptSourceRows(doc);
+  if(!rows.length){
+    sel.innerHTML = '<option value="">该客户暂无未收款的送货行</option>';
+    return;
+  }
+  sel.innerHTML = '<option value="">请选择来源送货行</option>' + rows.map(r =>
+    `<option value="${esc(r.item.id)}">${esc(r.doc.no)} · 序号${r.seq} · ${esc(r.item.name)} · 未收款 ${r.remain}${esc(r.item.unit || '')}</option>`).join('');
+  if(rows.some(r => r.item.id === cur)) sel.value = cur;
+}
+
+function onReceiptSourceChange(){
+  const sel = document.getElementById('ri-source');
+  const dItem = deliveryItems.find(x => x.id === sel.value);
+  const seqEl = document.getElementById('ri-seq');
+  const nameEl = document.getElementById('ri-name');
+  const unitEl = document.getElementById('ri-unit');
+  const priceEl = document.getElementById('ri-price');
+  const remainEl = document.getElementById('ri-remain');
+  const qtyEl = document.getElementById('ri-qty');
+  if(!dItem){
+    seqEl.value = '';
+    nameEl.value = '';
+    unitEl.value = '';
+    priceEl.value = '';
+    remainEl.value = '';
+    qtyEl.value = '';
+    calcReceiptItem();
+    return;
+  }
+  const remain = receiptRemainQty(dItem, riEditId);
+  seqEl.value = deliveryItemSeq(dItem.deliveryId, dItem.id);
+  nameEl.value = dItem.name || '';
+  unitEl.value = dItem.unit || '';
+  priceEl.value = (Number(dItem.price) || 0).toFixed(2);
+  remainEl.value = remain;
+  qtyEl.value = remain;
+  calcReceiptItem();
+}
+
+function calcReceiptItem(){
+  const price = Number(document.getElementById('ri-price').value || 0);
+  const qty = Number(document.getElementById('ri-qty').value || 0);
+  const amount = Math.round(price * qty * 100) / 100;
+  document.getElementById('ri-amount').value = isFinite(amount) ? amount.toFixed(2) : '0.00';
+}
+
+function setReceiptItemMode(editing){
+  const titleEl = document.getElementById('riFormTitle');
+  if(titleEl) titleEl.firstChild.textContent = editing ? '修改收款明细' : '新增收款明细';
+  const cancelEl = document.getElementById('riCancelBtn');
+  if(cancelEl) cancelEl.style.display = editing ? '' : 'none';
+}
+
+function clearReceiptItemForm(){
+  document.getElementById('ri-source').value = '';
+  document.getElementById('ri-seq').value = '';
+  document.getElementById('ri-name').value = '';
+  document.getElementById('ri-unit').value = '';
+  document.getElementById('ri-price').value = '';
+  document.getElementById('ri-remain').value = '';
+  document.getElementById('ri-qty').value = '';
+  document.getElementById('ri-amount').value = '';
+  document.getElementById('ri-remark').value = '';
+  const list = receiptItems.filter(it => it.receiptId === curReceiptId);
+  document.getElementById('ri-no').value = list.length + 1;
+  setReceiptItemMode(false);
+}
+
+function renderReceiptItems(){
+  const body = document.getElementById('riBody');
+  if(!body) return;
+  const doc = receipts.find(o => o.id === curReceiptId) || null;
+  const titleEl = document.getElementById('riPageTitle');
+  const descEl = document.getElementById('riDesc');
+  if(titleEl) titleEl.textContent = doc ? `${doc.no} · 收款单明细` : '收款单明细';
+  if(descEl) descEl.textContent = doc ? `${doc.customerName || ''} · ${doc.date || ''}` : '请从收款单列表进入明细维护';
+  refreshReceiptCustomerOptions();
+  refreshReceiptSourceOptions();
+  const list = receiptItems.filter(it => it.receiptId === curReceiptId);
+  if(!riEditId){
+    const noEl = document.getElementById('ri-no');
+    if(noEl) noEl.value = list.length + 1;
+  }
+  body.innerHTML = list.length ? list.map((it, i) => `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td>${esc(it.deliveryNo || '')}</td>
+        <td class="num">${it.seqNo || ''}</td>
+        <td>${esc(it.name || '')}</td>
+        <td>${esc(it.unit || '')}</td>
+        <td class="num">${(Number(it.price) || 0).toFixed(2)}</td>
+        <td class="num">${it.qty}</td>
+        <td class="num">${(Number(it.amount) || 0).toFixed(2)}</td>
+        <td>${esc(it.remark || '')}</td>
+        <td class="num">
+          <button type="button" class="link-btn" onclick="editReceiptItem('${esc(it.id)}')">修改</button>
+          <button type="button" class="link-btn del" onclick="delReceiptItem('${esc(it.id)}')">删除</button>
+        </td>
+      </tr>`).join('') : '<tr><td colspan="10"><div class="empty">暂无收款明细，请在上方新增。</div></td></tr>';
+  document.getElementById('riHint').textContent = `共 ${list.length} 条`;
+}
+
+function editReceiptItem(id){
+  const it = receiptItems.find(x => x.id === id);
+  if(!it) return;
+  riEditId = id;
+  const list = receiptItems.filter(x => x.receiptId === curReceiptId);
+  document.getElementById('ri-no').value = list.findIndex(x => x.id === id) + 1;
+  refreshReceiptSourceOptions();
+  document.getElementById('ri-source').value = it.deliveryItemId || '';
+  document.getElementById('ri-seq').value = it.seqNo || '';
+  document.getElementById('ri-name').value = it.name || '';
+  document.getElementById('ri-unit').value = it.unit || '';
+  document.getElementById('ri-price').value = (Number(it.price) || 0).toFixed(2);
+  document.getElementById('ri-remain').value = receiptRemainQty(deliveryItems.find(x => x.id === it.deliveryItemId), id);
+  document.getElementById('ri-qty').value = it.qty;
+  document.getElementById('ri-remark').value = it.remark || '';
+  calcReceiptItem();
+  setReceiptItemMode(true);
+}
+
+function cancelReceiptItemEdit(){
+  riEditId = null;
+  clearReceiptItemForm();
+}
+
+function saveReceiptItem(ev){
+  ev.preventDefault();
+  const doc = receipts.find(o => o.id === curReceiptId);
+  if(!doc){ toast('请从收款单列表进入明细维护', 'warn'); return false; }
+  const srcId = document.getElementById('ri-source').value;
+  const dItem = deliveryItems.find(x => x.id === srcId);
+  if(!dItem){ toast('请选择来源送货行', 'warn'); return false; }
+  const deliv = deliveries.find(o => o.id === dItem.deliveryId);
+  if(!deliv || deliv.customerId !== doc.customerId){ toast('来源送货行必须属于本收款单的客户', 'warn'); return false; }
+  if((dItem.status || '未收款') === '已收款'){ toast('该送货行已收款，不能再参照', 'warn'); return false; }
+  const remain = receiptRemainQty(dItem, riEditId);
+  const qtyRaw = document.getElementById('ri-qty').value.trim();
+  const qty = Number(qtyRaw);
+  const remark = document.getElementById('ri-remark').value.trim();
+  if(qtyRaw === '' || !isFinite(qty) || qty <= 0){ toast('请填写正确的收款数量', 'warn'); return false; }
+  if(qty - remain > 1e-9){ toast(`收款数量不能超过未收款数量（${remain}）`, 'warn'); return false; }
+  const price = Math.round((Number(dItem.price) || 0) * 100) / 100;
+  const amount = Math.round(price * qty * 100) / 100;
+  const row = {
+    id: riEditId || uid(), receiptId: doc.id, deliveryId: deliv.id, deliveryNo: deliv.no,
+    deliveryItemId: dItem.id, seqNo: deliveryItemSeq(deliv.id, dItem.id),
+    name: dItem.name, unit: dItem.unit || '', price, qty, amount, remark
+  };
+  if(riEditId){
+    const idx = receiptItems.findIndex(x => x.id === riEditId);
+    if(idx >= 0) receiptItems[idx] = row; else receiptItems.push(row);
+  }else{
+    receiptItems.push(row);
+  }
+  saveStore(RECEIPT_ITEM_KEY, receiptItems);
+  cloudUpsert('receiptitem', {
+    id: row.id, receipt_id: row.receiptId, delivery_id: row.deliveryId, delivery_no: row.deliveryNo,
+    delivery_item_id: row.deliveryItemId, seq_no: row.seqNo, name: row.name, unit: row.unit,
+    price: row.price, qty: row.qty, amount: row.amount, remark: row.remark
+  });
+  const wasEditing = !!riEditId;
+  riEditId = null;
+  setReceiptItemMode(false);
+  clearReceiptItemForm();
+  renderReceipt();
+  renderReceiptItems();
+  toast(wasEditing ? '收款明细已修改' : '收款明细已保存');
+  return false;
+}
+
+async function delReceiptItem(id){
+  const idx = receiptItems.findIndex(it => it.id === id);
+  if(idx < 0) return;
+  const item = receiptItems[idx];
+  if(!await askConfirm(`确定删除「${item.name}」这条收款明细吗？`)) return;
+  if(riEditId === id){
+    riEditId = null;
+    setReceiptItemMode(false);
+    clearReceiptItemForm();
+  }
+  receiptItems.splice(idx, 1);
+  saveStore(RECEIPT_ITEM_KEY, receiptItems);
+  cloudDelete('receiptitem', item);
+  renderReceipt();
+  renderReceiptItems();
+  toast('已删除该条收款明细');
+}
+
 /* ---------- 销售订单列表 / 发货单列表（汇总查询） ---------- */
 function openSalesOrderListWindow(){
   const base = location.href.split('#')[0].split('?')[0];
@@ -3979,6 +4559,7 @@ function deliveryListRows(){
   const from = document.getElementById('dvl-from').value;
   const to = document.getElementById('dvl-to').value;
   const status = document.getElementById('dvl-status').value;
+  const remainKind = document.getElementById('dvl-remain').value;
   const rows = [];
   deliveries.forEach(o => {
     deliveryItems.filter(it => it.deliveryId === o.id).forEach((it, idx) => {
@@ -3987,7 +4568,11 @@ function deliveryListRows(){
       if(from && (o.date || '') < from) return;
       if(to && (o.date || '') > to) return;
       if(status && (it.status || '未收款') !== status) return;
-      rows.push({doc: o, item: it, seq: idx + 1});
+      const collected = receiptCollectedQty(it.id);
+      const remain = Math.round(((Number(it.qty) || 0) - collected) * 100) / 100;
+      if(remainKind === 'gt' && remain <= 0) return;
+      if(remainKind === 'le' && remain > 0) return;
+      rows.push({doc: o, item: it, seq: idx + 1, collected, remain});
     });
   });
   return rows;
@@ -4025,12 +4610,14 @@ function renderDeliveryList(){
         <td class="num">${(Number(r.item.amount) || 0).toFixed(2)}</td>
         <td>${esc(r.item.status || '未收款')}</td>
         <td>${esc(r.item.remark || '')}</td>
+        <td class="num">${r.collected}</td>
+        <td class="num">${r.remain}</td>
       </tr>`).join('') + `
       <tr style="font-weight:700;background:#faf6ef">
         <td colspan="12">合计总金额</td>
         <td class="num">¥${totalAmount.toFixed(2)}</td>
-        <td colspan="2"></td>
-      </tr>` : '<tr><td colspan="15"><div class="empty">没有符合筛选条件的发货明细</div></td></tr>';
+        <td colspan="4"></td>
+      </tr>` : '<tr><td colspan="17"><div class="empty">没有符合筛选条件的发货明细</div></td></tr>';
   const all = document.getElementById('dvlAll');
   if(all) all.checked = rows.length > 0 && rows.every(r => dvlSel.has(r.item.id));
   updateDeliveryListHint(rows);
@@ -4102,13 +4689,13 @@ async function deleteSelectedOrderList(){
 function exportDeliveryList(){
   const rows = deliveryListRows();
   if(!rows.length){ toast('当前没有可导出的数据', 'warn'); return; }
-  const data = [['送货单号','客户名称','送货日期','单据备注','序号','来源订单号','来源序号','客户品名','单位','单价（元）','数量','金额（元）','行状态','明细备注']];
+  const data = [['送货单号','客户名称','送货日期','单据备注','序号','来源订单号','来源序号','客户品名','单位','单价（元）','数量','金额（元）','行状态','明细备注','已收款数量','未收款数量']];
   rows.forEach(r => {
     data.push([
       r.doc.no || '', r.doc.customerName || '', r.doc.date || '', r.doc.remark || '',
       r.seq, r.item.orderNo || '', r.item.seqNo || '', r.item.name || '', r.item.unit || '',
       (Number(r.item.price) || 0).toFixed(2), r.item.qty, (Number(r.item.amount) || 0).toFixed(2),
-      r.item.status || '未收款', r.item.remark || ''
+      r.item.status || '未收款', r.item.remark || '', r.collected, r.remain
     ]);
   });
   downloadCSV('发货单列表_' + todayStr().replace(/-/g, '') + '.csv', data);
@@ -5176,10 +5763,21 @@ function reloadData(){
     price: Number(r.price) || 0, qty: Number(r.qty) || 0, amount: Number(r.amount) || 0,
     status: r.status || '未收款', remark: r.remark || ''
   }));
+  receipts = loadStore(RECEIPT_KEY).map(r => ({
+    id: r.id || uid(), no: r.no || '', customerId: r.customerId || '', customerName: r.customerName || '',
+    date: r.date || '', remark: r.remark || ''
+  }));
+  receiptItems = loadStore(RECEIPT_ITEM_KEY).map(r => ({
+    id: r.id || uid(), receiptId: r.receiptId, deliveryId: r.deliveryId || '', deliveryNo: r.deliveryNo || '',
+    deliveryItemId: r.deliveryItemId || '', seqNo: Number(r.seqNo) || 0, name: r.name || '', unit: r.unit || '',
+    price: Number(r.price) || 0, qty: Number(r.qty) || 0, amount: Number(r.amount) || 0, remark: r.remark || ''
+  }));
   saveStore(SALES_KEY, salesOrders);
   saveStore(SALES_ITEM_KEY, salesItems);
   saveStore(DELIVERY_KEY, deliveries);
   saveStore(DELIVERY_ITEM_KEY, deliveryItems);
+  saveStore(RECEIPT_KEY, receipts);
+  saveStore(RECEIPT_ITEM_KEY, receiptItems);
   saveStore(PRICE_KEY, priceRows);
   saveStore(WORKER_KEY, workerRows);
   saveStore(REPORT_KEY, reportRows);
@@ -5207,6 +5805,10 @@ if(STANDALONE === 'deliveryitem'){
   curDeliveryId = QS.get('did') || null;
 }
 
+if(STANDALONE === 'receiptitem'){
+  curReceiptId = QS.get('rid') || null;
+}
+
 reloadData();
 
 /* 初始化四处报表的生产车间多选筛选（空选=全部，命中任一选中车间即展示） */
@@ -5222,6 +5824,8 @@ renderProc();
 renderCustomer();
 renderSales();
 renderDelivery();
+renderReceipt();
+renderReceiptItems();
 renderOrderList();
 renderDeliveryList();
 renderReportPanel();
@@ -5248,8 +5852,10 @@ document.getElementById('rl-to').value = todayStr();
 document.getElementById('c-date').value = todayStr();
 document.getElementById('so-date').value = todayStr();
 document.getElementById('dc-date').value = todayStr();
+document.getElementById('rc-date').value = todayStr();
 if(STANDALONE === 'salesmanage' && QS.get('eid')) editSalesOrderById(QS.get('eid'));
 if(STANDALONE === 'delivery' && QS.get('eid')) editDeliveryById(QS.get('eid'));
+if(STANDALONE === 'receipt' && QS.get('eid')) editReceiptById(QS.get('eid'));
 refreshProductCheckNames();
 refreshSalaryFilters();
 refreshQueryNames();
@@ -5286,7 +5892,7 @@ if(db){
 
 /* 其他窗口修改数据后同步刷新当前窗口 */
 window.addEventListener('storage', e => {
-  if(![PRICE_KEY, WORKER_KEY, REPORT_KEY, DEPT_KEY, PROC_KEY, SALES_KEY, SALES_ITEM_KEY, DELIVERY_KEY, DELIVERY_ITEM_KEY].includes(e.key)) return;
+  if(![PRICE_KEY, WORKER_KEY, REPORT_KEY, DEPT_KEY, PROC_KEY, SALES_KEY, SALES_ITEM_KEY, DELIVERY_KEY, DELIVERY_ITEM_KEY, RECEIPT_KEY, RECEIPT_ITEM_KEY].includes(e.key)) return;
   reloadData();
   renderPrice();
   renderWorker();
@@ -5294,6 +5900,8 @@ window.addEventListener('storage', e => {
   renderProc();
   renderSales();
   renderDelivery();
+  renderReceipt();
+  renderReceiptItems();
   renderOrderList();
   renderDeliveryList();
   renderReportPanel();
