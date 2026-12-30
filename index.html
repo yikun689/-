@@ -3408,6 +3408,11 @@ async function delSalesOrder(i){
   const o = salesOrders[i];
   if(!o) return;
   const items = salesItems.filter(it => it.orderId === o.id);
+  const usedIds = new Set(items.map(it => it.id));
+  if(deliveryItems.some(di => usedIds.has(di.orderItemId))){
+    toast('该销售订单已产生送货单，不能删除', 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除订单「${o.no}」吗？其下 ${items.length} 条明细将一并删除。`)) return;
   salesOrders.splice(i, 1);
   salesItems = salesItems.filter(it => it.orderId !== o.id);
@@ -3598,6 +3603,10 @@ async function delSalesItem(id){
   const idx = salesItems.findIndex(it => it.id === id);
   if(idx < 0) return;
   const item = salesItems[idx];
+  if(deliveryItems.some(x => x.orderItemId === item.id)){
+    toast('该订单明细已被送货单引用，不能删除', 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除「${item.name}」这条订单明细吗？`)) return;
   if(siEditId === id){
     siEditId = null;
@@ -3846,6 +3855,10 @@ async function delDelivery(id){
   if(i < 0) return;
   const o = deliveries[i];
   const items = deliveryItems.filter(it => it.deliveryId === o.id);
+  if(receiptItems.some(ri => ri.deliveryId === o.id)){
+    toast('该送货单已产生收款单，不能删除', 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除送货单「${o.no}」吗？其下 ${items.length} 条发货明细将一并删除。`)) return;
   deliveries.splice(i, 1);
   deliveryItems = deliveryItems.filter(it => it.deliveryId !== o.id);
@@ -4008,6 +4021,10 @@ async function delDeliveryItem(id){
   const idx = deliveryItems.findIndex(it => it.id === id);
   if(idx < 0) return;
   const it = deliveryItems[idx];
+  if(receiptItems.some(ri => ri.deliveryItemId === it.id)){
+    toast('该发货明细已被收款单引用，不能删除', 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除「${it.name}」这条发货明细吗？`)) return;
   if(dvEditId === id){
     dvEditId = null;
@@ -4673,8 +4690,10 @@ function exportOrderList(){
 
 async function deleteSelectedOrderList(){
   if(!olSel.size){ toast('请先勾选要删除的订单明细', 'warn'); return; }
-  if(!await askConfirm(`确定删除选中的 ${olSel.size} 条订单明细吗？`)) return;
   const ids = new Set(olSel);
+  const blocked = salesItems.filter(it => ids.has(it.id) && deliveryItems.some(di => di.orderItemId === it.id));
+  if(blocked.length){ toast(`选中的 ${blocked.length} 条订单明细已产生送货单，不能删除`, 'warn'); return; }
+  if(!await askConfirm(`确定删除选中的 ${olSel.size} 条订单明细吗？`)) return;
   const removed = salesItems.filter(it => ids.has(it.id));
   salesItems = salesItems.filter(it => !ids.has(it.id));
   olSel.clear();
@@ -4703,8 +4722,10 @@ function exportDeliveryList(){
 
 async function deleteSelectedDeliveryList(){
   if(!dvlSel.size){ toast('请先勾选要删除的发货明细', 'warn'); return; }
-  if(!await askConfirm(`确定删除选中的 ${dvlSel.size} 条发货明细吗？`)) return;
   const ids = new Set(dvlSel);
+  const blocked = deliveryItems.filter(it => ids.has(it.id) && receiptItems.some(ri => ri.deliveryItemId === it.id));
+  if(blocked.length){ toast(`选中的 ${blocked.length} 条发货明细已产生收款单，不能删除`, 'warn'); return; }
+  if(!await askConfirm(`确定删除选中的 ${dvlSel.size} 条发货明细吗？`)) return;
   const removed = deliveryItems.filter(it => ids.has(it.id));
   deliveryItems = deliveryItems.filter(it => !ids.has(it.id));
   dvlSel.clear();
