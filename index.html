@@ -130,7 +130,7 @@ tbody tr.worker-row td{background:#f3ecdf;border-top:1px solid #e2d6c6;font-size
 tbody tr.worker-row:hover td{background:#f3ecdf}
 tbody tr.total-row td{background:var(--clay-soft);border-top:1px solid #dcc3b3;font-size:13px;font-weight:700}
 .filter-row th{padding:6px}
-.filter-row select,.filter-row input[type=date]{height:32px;border:1px solid #e3d7c6;border-radius:8px;background:#fff;font:inherit;font-size:12px;color:var(--ink);padding:0 6px;width:100%}
+.filter-row select,.filter-row input[type=date],.filter-row input[type=text]{height:32px;border:1px solid #e3d7c6;border-radius:8px;background:#fff;font:inherit;font-size:12px;color:var(--ink);padding:0 6px;width:100%}
 .filter-row .date-range{display:flex;flex-direction:column;gap:4px}
 /* 下拉勾选式多选（空选=全部） */
 .msel{position:relative}
@@ -586,6 +586,16 @@ html.unlocked #lockMask{display:none}
         <span class="nav-name">送货单</span>
         <span class="nav-sub">送货单号自动编号 · 客户名称 · 送货日期 · 发货明细</span>
         <span class="nav-meta" id="dcCountMeta">共 0 条送货单 ›</span>
+      </button>
+      <button type="button" class="nav-card" onclick="openSalesOrderListWindow()">
+        <span class="nav-name">销售订单列表</span>
+        <span class="nav-sub">客户 / 订单号 / 日期 / 行状态筛选 · 已发货与未发货数量 · 批量改行状态</span>
+        <span class="nav-meta" id="olCountMeta">进入列表 ›</span>
+      </button>
+      <button type="button" class="nav-card" onclick="openDeliveryListWindow()">
+        <span class="nav-name">发货单列表</span>
+        <span class="nav-sub">客户 / 送货单号 / 日期 / 行状态筛选 · 批量改行状态</span>
+        <span class="nav-meta" id="dvlCountMeta">进入列表 ›</span>
       </button>
     </div>
   </section>
@@ -1139,6 +1149,114 @@ html.unlocked #lockMask{display:none}
       </table>
     </div>
   </section>
+
+  <!-- 销售订单列表（销售模块二级窗口） -->
+  <section class="panel" id="panel-orderlist">
+    <h2 class="panel-title">销售订单列表</h2>
+    <p class="panel-desc">按客户名称、订单号、订单日期范围、行状态及未发货数量筛选，逐行显示订单表头与明细字段，并计算已发货数量与未发货数量；可勾选多行批量修改行状态。</p>
+
+    <div class="list-head">
+      <h3>订单明细</h3>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="olHint">共 0 行</span>
+        <button type="button" class="btn ghost sm" onclick="exportOrderList()">导出数据</button>
+        <button type="button" class="btn ghost sm" onclick="batchOrderListStatus('未发货')">批量设为未发货</button>
+        <button type="button" class="btn ghost sm" onclick="batchOrderListStatus('已发货')">批量设为已发货</button>
+        <button type="button" class="btn primary sm" id="olDelBtn" onclick="deleteSelectedOrderList()">删除选中(0)</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:44px"><input type="checkbox" id="olAll" onclick="toggleAllOrderList(this.checked)"></th>
+            <th>订单号</th>
+            <th>客户名称</th>
+            <th>订单日期</th>
+            <th>订单备注</th>
+            <th class="num">序号</th>
+            <th>客户品名</th>
+            <th>单位</th>
+            <th class="num">单价（元）</th>
+            <th class="num">数量</th>
+            <th class="num">金额（元）</th>
+            <th>发货日期</th>
+            <th>行状态</th>
+            <th>明细备注</th>
+            <th class="num">已发货数量</th>
+            <th class="num">未发货数量</th>
+          </tr>
+          <tr class="filter-row">
+            <th></th>
+            <th><input type="text" id="ol-no" placeholder="订单号" oninput="renderOrderList()"></th>
+            <th><select id="ol-customer" onchange="renderOrderList()"></select></th>
+            <th><div class="date-range"><input type="date" id="ol-from" onchange="renderOrderList()"><input type="date" id="ol-to" onchange="renderOrderList()"></div></th>
+            <th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th>
+            <th><select id="ol-status" onchange="renderOrderList()">
+              <option value="">全部状态</option><option value="未发货">未发货</option><option value="已发货">已发货</option>
+            </select></th>
+            <th></th><th></th>
+            <th><select id="ol-remain" onchange="renderOrderList()">
+              <option value="">全部</option><option value="gt">未发货数量&gt;0</option><option value="le">未发货数量≤0</option>
+            </select></th>
+          </tr>
+        </thead>
+        <tbody id="olBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 发货单列表（销售模块二级窗口） -->
+  <section class="panel" id="panel-dvlist">
+    <h2 class="panel-title">发货单列表</h2>
+    <p class="panel-desc">按客户名称、送货单号、送货日期范围与行状态筛选，逐行显示送货单表头与发货明细字段；可勾选多行批量修改行状态。</p>
+
+    <div class="list-head">
+      <h3>发货明细</h3>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="dvlHint">共 0 行</span>
+        <button type="button" class="btn ghost sm" onclick="exportDeliveryList()">导出数据</button>
+        <button type="button" class="btn ghost sm" onclick="batchDeliveryListStatus('未收款')">批量设为未收款</button>
+        <button type="button" class="btn ghost sm" onclick="batchDeliveryListStatus('已收款')">批量设为已收款</button>
+        <button type="button" class="btn primary sm" id="dvlDelBtn" onclick="deleteSelectedDeliveryList()">删除选中(0)</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:44px"><input type="checkbox" id="dvlAll" onclick="toggleAllDeliveryList(this.checked)"></th>
+            <th>送货单号</th>
+            <th>客户名称</th>
+            <th>送货日期</th>
+            <th>单据备注</th>
+            <th class="num">序号</th>
+            <th>来源订单号</th>
+            <th class="num">来源序号</th>
+            <th>客户品名</th>
+            <th>单位</th>
+            <th class="num">单价（元）</th>
+            <th class="num">数量</th>
+            <th class="num">金额（元）</th>
+            <th>行状态</th>
+            <th>明细备注</th>
+          </tr>
+          <tr class="filter-row">
+            <th></th>
+            <th><input type="text" id="dvl-no" placeholder="送货单号" oninput="renderDeliveryList()"></th>
+            <th><select id="dvl-customer" onchange="renderDeliveryList()"></select></th>
+            <th><div class="date-range"><input type="date" id="dvl-from" onchange="renderDeliveryList()"><input type="date" id="dvl-to" onchange="renderDeliveryList()"></div></th>
+            <th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th>
+            <th><select id="dvl-status" onchange="renderDeliveryList()">
+              <option value="">全部状态</option><option value="未收款">未收款</option><option value="已收款">已收款</option>
+            </select></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="dvlBody"></tbody>
+      </table>
+    </div>
+  </section>
 </main>
 
 <div id="toast" class="toast"><span id="toastMsg"></span><button type="button" class="toast-act" id="toastAct" style="display:none" onclick="undoDelete()">撤销</button></div>
@@ -1332,6 +1450,10 @@ let siEditId = null;
 let soDetailOrderId = null;
 let deliveries = [];
 let deliveryItems = [];
+let olSel = new Set();
+let olVisibleOrderIds = [];
+let dvlSel = new Set();
+let dvlVisibleRowIds = [];
 let curDeliveryId = null;
 let dcEditIndex = null;
 let dvEditId = null;
@@ -1625,6 +1747,8 @@ async function syncFromCloud(){
     renderCustomer();
     renderSales();
     renderDelivery();
+    renderOrderList();
+    renderDeliveryList();
     renderReportPanel();
     refreshSalaryFilters();
     refreshQueryProcs();
@@ -1661,6 +1785,8 @@ function updateCount(){
   else if(STANDALONE === 'salesmanage') chip.textContent = `共 ${salesOrders.length} 条`;
   else if(STANDALONE === 'delivery') chip.textContent = `共 ${deliveries.length} 条`;
   else if(STANDALONE === 'deliveryitem') chip.textContent = `共 ${deliveryItems.filter(it => it.deliveryId === curDeliveryId).length} 条`;
+  else if(STANDALONE === 'orderlist') chip.textContent = `共 ${salesItems.length} 行`;
+  else if(STANDALONE === 'dvlist') chip.textContent = `共 ${deliveryItems.length} 行`;
   else if(STANDALONE === 'saleshome') chip.textContent = `共 ${salesOrders.length} 条订单`;
   else if(STANDALONE === 'reporthome') chip.textContent = '共 4 个报表';
   else if(STANDALONE === 'base') chip.textContent = '共 5 个基础表';
@@ -1674,7 +1800,7 @@ function updateCount(){
 }
 
 function setupMode(){
-  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesmanage','saleshome','delivery','deliveryitem','reporthome','reportlist','prodcheck'].includes(STANDALONE);
+  const standalone = STANDALONE && ['price','worker','report','base','query','salary','dept','proc','customer','customeritem','salesorder','salesmanage','saleshome','delivery','deliveryitem','reporthome','reportlist','prodcheck','orderlist','dvlist'].includes(STANDALONE);
   if(!standalone){
     document.getElementById('panel-base').classList.add('active');
     document.getElementById('panel-report').classList.add('active');
@@ -1694,6 +1820,10 @@ function setupMode(){
     document.getElementById('panel-delivery').classList.add('active');
   }else if(STANDALONE === 'deliveryitem'){
     document.getElementById('panel-deliveryitem').classList.add('active');
+  }else if(STANDALONE === 'orderlist'){
+    document.getElementById('panel-orderlist').classList.add('active');
+  }else if(STANDALONE === 'dvlist'){
+    document.getElementById('panel-dvlist').classList.add('active');
   }else if(STANDALONE === 'saleshome'){
     document.getElementById('panel-saleshome').classList.add('active');
   }else if(STANDALONE === 'reporthome'){
@@ -1716,7 +1846,7 @@ function setupMode(){
   }
   const label = STANDALONE === 'report'
     ? (rpWorker ? `${rpWorker} · 报工单` : (rpDept ? `${rpDept} · 报工单` : '报工单'))
-    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesmanage:'销售订单', saleshome:'销售模块', delivery:'送货单', deliveryitem:'送货单明细', reporthome:'报表查看', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
+    : {price:'产品工序工价基础表', worker:'车间工人基础表', dept:'生产车间基础表', proc:'工序基础表', customer:'客户价目表', customeritem:'客户价目明细', salesorder:'销售订单明细', salesmanage:'销售订单', saleshome:'销售模块', delivery:'送货单', deliveryitem:'送货单明细', reporthome:'报表查看', orderlist:'销售订单列表', dvlist:'发货单列表', base:'基础数据维护', query:'车间产量汇总表', salary:'工资表', reportlist:'报工单列表', prodcheck:'产品数量核对表'}[STANDALONE];
   document.title = label + ' · 车间报工系统-益昆公司';
   document.querySelector('.brand p').textContent = label;
 }
@@ -3712,6 +3842,280 @@ function rmbUpper(num){
 }
 
 /* 打印 / 另存 PDF 版送货单 */
+/* ---------- 销售订单列表 / 发货单列表（汇总查询） ---------- */
+function openSalesOrderListWindow(){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=orderlist&_t=' + Date.now() + authQuery(), '_blank', 'width=1320,height=900');
+}
+
+function openDeliveryListWindow(){
+  const base = location.href.split('#')[0].split('?')[0];
+  window.open(base + '?table=dvlist&_t=' + Date.now() + authQuery(), '_blank', 'width=1320,height=900');
+}
+
+function refreshOrderListCustomerOptions(){
+  const sel = document.getElementById('ol-customer');
+  if(!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部客户</option>' + customerRows.map(c =>
+    `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  if(customerRows.some(c => c.id === cur)) sel.value = cur;
+}
+
+function refreshDeliveryListCustomerOptions(){
+  const sel = document.getElementById('dvl-customer');
+  if(!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部客户</option>' + customerRows.map(c =>
+    `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  if(customerRows.some(c => c.id === cur)) sel.value = cur;
+}
+
+function orderListRows(){
+  const cust = document.getElementById('ol-customer').value;
+  const no = document.getElementById('ol-no').value.trim();
+  const from = document.getElementById('ol-from').value;
+  const to = document.getElementById('ol-to').value;
+  const status = document.getElementById('ol-status').value;
+  const remainKind = document.getElementById('ol-remain').value;
+  const rows = [];
+  salesOrders.forEach(o => {
+    salesItems.filter(it => it.orderId === o.id).forEach((it, idx) => {
+      if(cust && o.customerId !== cust) return;
+      if(no && !(o.no || '').includes(no)) return;
+      if(from && (o.date || '') < from) return;
+      if(to && (o.date || '') > to) return;
+      if(status && (it.status || '未发货') !== status) return;
+      const shipped = deliveryShippedQty(it.id);
+      const remain = Math.round(((Number(it.qty) || 0) - shipped) * 100) / 100;
+      if(remainKind === 'gt' && remain <= 0) return;
+      if(remainKind === 'le' && remain > 0) return;
+      rows.push({order: o, item: it, seq: idx + 1, shipped, remain});
+    });
+  });
+  return rows;
+}
+
+function updateOrderListHint(visible){
+  const hint = document.getElementById('olHint');
+  if(hint) hint.textContent = `共 ${visible.length} 行 · 已选 ${olSel.size} 行`;
+  const del = document.getElementById('olDelBtn');
+  if(del) del.textContent = `删除选中(${olSel.size})`;
+}
+
+function renderOrderList(){
+  const body = document.getElementById('olBody');
+  if(!body) return;
+  refreshOrderListCustomerOptions();
+  const rows = orderListRows();
+  olVisibleOrderIds = rows.map(r => r.item.id);
+  olSel = new Set([...olSel].filter(id => olVisibleOrderIds.includes(id)));
+  body.innerHTML = rows.length ? rows.map(r => `
+      <tr>
+        <td><input type="checkbox" ${olSel.has(r.item.id) ? 'checked' : ''} onclick="toggleOrderListRow('${esc(r.item.id)}', this.checked)"></td>
+        <td>${esc(r.order.no || '')}</td>
+        <td>${esc(r.order.customerName || '')}</td>
+        <td>${esc(r.order.date || '')}</td>
+        <td>${esc(r.order.remark || '')}</td>
+        <td class="num">${r.seq}</td>
+        <td>${esc(r.item.name || '')}</td>
+        <td>${esc(r.item.unit || '')}</td>
+        <td class="num">${(Number(r.item.price) || 0).toFixed(2)}</td>
+        <td class="num">${r.item.qty}</td>
+        <td class="num">${(Number(r.item.amount) || 0).toFixed(2)}</td>
+        <td>${esc(r.item.shipDate || '')}</td>
+        <td>${esc(r.item.status || '未发货')}</td>
+        <td>${esc(r.item.remark || '')}</td>
+        <td class="num">${r.shipped}</td>
+        <td class="num">${r.remain}</td>
+      </tr>`).join('') : '<tr><td colspan="16"><div class="empty">没有符合筛选条件的订单明细</div></td></tr>';
+  const all = document.getElementById('olAll');
+  if(all) all.checked = rows.length > 0 && rows.every(r => olSel.has(r.item.id));
+  updateOrderListHint(rows);
+  const meta = document.getElementById('olCountMeta');
+  if(meta) meta.textContent = `共 ${rows.length} 行 ›`;
+}
+
+function toggleOrderListRow(id, checked){
+  if(checked) olSel.add(id); else olSel.delete(id);
+  updateOrderListHint(orderListRows());
+}
+
+function toggleAllOrderList(checked){
+  if(checked) olVisibleOrderIds.forEach(id => olSel.add(id));
+  else olVisibleOrderIds.forEach(id => olSel.delete(id));
+  renderOrderList();
+}
+
+function batchOrderListStatus(status){
+  if(!olSel.size){ toast('请先勾选要修改行状态的订单明细', 'warn'); return; }
+  const ids = new Set(olSel);
+  salesItems.forEach(it => {
+    if(!ids.has(it.id)) return;
+    it.status = status;
+    cloudUpsert('salesitem', {
+      id: it.id, order_id: it.orderId, name: it.name, unit: it.unit, price: it.price,
+      qty: it.qty, amount: it.amount, ship_date: it.shipDate || null, status: it.status, remark: it.remark
+    });
+  });
+  saveStore(SALES_ITEM_KEY, salesItems);
+  olSel.clear();
+  renderOrderList();
+  renderSales();
+  toast(`已把 ${ids.size} 行的行状态改为「${status}」`);
+}
+
+function deliveryListRows(){
+  const cust = document.getElementById('dvl-customer').value;
+  const no = document.getElementById('dvl-no').value.trim();
+  const from = document.getElementById('dvl-from').value;
+  const to = document.getElementById('dvl-to').value;
+  const status = document.getElementById('dvl-status').value;
+  const rows = [];
+  deliveries.forEach(o => {
+    deliveryItems.filter(it => it.deliveryId === o.id).forEach((it, idx) => {
+      if(cust && o.customerId !== cust) return;
+      if(no && !(o.no || '').includes(no)) return;
+      if(from && (o.date || '') < from) return;
+      if(to && (o.date || '') > to) return;
+      if(status && (it.status || '未收款') !== status) return;
+      rows.push({doc: o, item: it, seq: idx + 1});
+    });
+  });
+  return rows;
+}
+
+function updateDeliveryListHint(visible){
+  const hint = document.getElementById('dvlHint');
+  if(hint) hint.textContent = `共 ${visible.length} 行 · 已选 ${dvlSel.size} 行`;
+  const del = document.getElementById('dvlDelBtn');
+  if(del) del.textContent = `删除选中(${dvlSel.size})`;
+}
+
+function renderDeliveryList(){
+  const body = document.getElementById('dvlBody');
+  if(!body) return;
+  refreshDeliveryListCustomerOptions();
+  const rows = deliveryListRows();
+  dvlVisibleRowIds = rows.map(r => r.item.id);
+  dvlSel = new Set([...dvlSel].filter(id => dvlVisibleRowIds.includes(id)));
+  body.innerHTML = rows.length ? rows.map(r => `
+      <tr>
+        <td><input type="checkbox" ${dvlSel.has(r.item.id) ? 'checked' : ''} onclick="toggleDeliveryListRow('${esc(r.item.id)}', this.checked)"></td>
+        <td>${esc(r.doc.no || '')}</td>
+        <td>${esc(r.doc.customerName || '')}</td>
+        <td>${esc(r.doc.date || '')}</td>
+        <td>${esc(r.doc.remark || '')}</td>
+        <td class="num">${r.seq}</td>
+        <td>${esc(r.item.orderNo || '')}</td>
+        <td class="num">${r.item.seqNo || ''}</td>
+        <td>${esc(r.item.name || '')}</td>
+        <td>${esc(r.item.unit || '')}</td>
+        <td class="num">${(Number(r.item.price) || 0).toFixed(2)}</td>
+        <td class="num">${r.item.qty}</td>
+        <td class="num">${(Number(r.item.amount) || 0).toFixed(2)}</td>
+        <td>${esc(r.item.status || '未收款')}</td>
+        <td>${esc(r.item.remark || '')}</td>
+      </tr>`).join('') : '<tr><td colspan="15"><div class="empty">没有符合筛选条件的发货明细</div></td></tr>';
+  const all = document.getElementById('dvlAll');
+  if(all) all.checked = rows.length > 0 && rows.every(r => dvlSel.has(r.item.id));
+  updateDeliveryListHint(rows);
+  const meta = document.getElementById('dvlCountMeta');
+  if(meta) meta.textContent = `共 ${rows.length} 行 ›`;
+}
+
+function toggleDeliveryListRow(id, checked){
+  if(checked) dvlSel.add(id); else dvlSel.delete(id);
+  updateDeliveryListHint(deliveryListRows());
+}
+
+function toggleAllDeliveryList(checked){
+  if(checked) dvlVisibleRowIds.forEach(id => dvlSel.add(id));
+  else dvlVisibleRowIds.forEach(id => dvlSel.delete(id));
+  renderDeliveryList();
+}
+
+function batchDeliveryListStatus(status){
+  if(!dvlSel.size){ toast('请先勾选要修改行状态的行', 'warn'); return; }
+  const ids = new Set(dvlSel);
+  deliveryItems.forEach(it => {
+    if(!ids.has(it.id)) return;
+    it.status = status;
+    cloudUpsert('deliveryitem', {
+      id: it.id, delivery_id: it.deliveryId, order_id: it.orderId, order_no: it.orderNo,
+      order_item_id: it.orderItemId, seq_no: it.seqNo, name: it.name, unit: it.unit,
+      price: it.price, qty: it.qty, amount: it.amount, status: it.status, remark: it.remark
+    });
+  });
+  saveStore(DELIVERY_ITEM_KEY, deliveryItems);
+  dvlSel.clear();
+  renderDeliveryList();
+  renderDelivery();
+  renderDeliveryItems();
+  toast(`已把 ${ids.size} 行的行状态改为「${status}」`);
+}
+
+function exportOrderList(){
+  const rows = orderListRows();
+  if(!rows.length){ toast('当前没有可导出的数据', 'warn'); return; }
+  const data = [['订单号','客户名称','订单日期','订单备注','序号','客户品名','单位','单价（元）','数量','金额（元）','发货日期','行状态','明细备注','已发货数量','未发货数量']];
+  rows.forEach(r => {
+    data.push([
+      r.order.no || '', r.order.customerName || '', r.order.date || '', r.order.remark || '',
+      r.seq, r.item.name || '', r.item.unit || '',
+      (Number(r.item.price) || 0).toFixed(2), r.item.qty, (Number(r.item.amount) || 0).toFixed(2),
+      r.item.shipDate || '', r.item.status || '未发货', r.item.remark || '', r.shipped, r.remain
+    ]);
+  });
+  downloadCSV('销售订单列表_' + todayStr().replace(/-/g, '') + '.csv', data);
+}
+
+async function deleteSelectedOrderList(){
+  if(!olSel.size){ toast('请先勾选要删除的订单明细', 'warn'); return; }
+  if(!await askConfirm(`确定删除选中的 ${olSel.size} 条订单明细吗？`)) return;
+  const ids = new Set(olSel);
+  const removed = salesItems.filter(it => ids.has(it.id));
+  salesItems = salesItems.filter(it => !ids.has(it.id));
+  olSel.clear();
+  if(siEditId && !salesItems.some(it => it.id === siEditId)) siEditId = null;
+  saveStore(SALES_ITEM_KEY, salesItems);
+  removed.forEach(it => cloudDelete('salesitem', it));
+  renderOrderList();
+  renderSales();
+  toast(`已删除 ${removed.length} 条订单明细`);
+}
+
+function exportDeliveryList(){
+  const rows = deliveryListRows();
+  if(!rows.length){ toast('当前没有可导出的数据', 'warn'); return; }
+  const data = [['送货单号','客户名称','送货日期','单据备注','序号','来源订单号','来源序号','客户品名','单位','单价（元）','数量','金额（元）','行状态','明细备注']];
+  rows.forEach(r => {
+    data.push([
+      r.doc.no || '', r.doc.customerName || '', r.doc.date || '', r.doc.remark || '',
+      r.seq, r.item.orderNo || '', r.item.seqNo || '', r.item.name || '', r.item.unit || '',
+      (Number(r.item.price) || 0).toFixed(2), r.item.qty, (Number(r.item.amount) || 0).toFixed(2),
+      r.item.status || '未收款', r.item.remark || ''
+    ]);
+  });
+  downloadCSV('发货单列表_' + todayStr().replace(/-/g, '') + '.csv', data);
+}
+
+async function deleteSelectedDeliveryList(){
+  if(!dvlSel.size){ toast('请先勾选要删除的发货明细', 'warn'); return; }
+  if(!await askConfirm(`确定删除选中的 ${dvlSel.size} 条发货明细吗？`)) return;
+  const ids = new Set(dvlSel);
+  const removed = deliveryItems.filter(it => ids.has(it.id));
+  deliveryItems = deliveryItems.filter(it => !ids.has(it.id));
+  dvlSel.clear();
+  if(dvEditId && !deliveryItems.some(it => it.id === dvEditId)) dvEditId = null;
+  saveStore(DELIVERY_ITEM_KEY, deliveryItems);
+  removed.forEach(it => cloudDelete('deliveryitem', it));
+  renderDeliveryList();
+  renderDelivery();
+  renderDeliveryItems();
+  toast(`已删除 ${removed.length} 条发货明细`);
+}
+
 function openDeliveryPrintWindow(id){
   const doc = deliveries.find(o => o.id === id);
   if(!doc){ toast('未找到对应的送货单', 'warn'); return; }
@@ -4804,6 +5208,8 @@ renderProc();
 renderCustomer();
 renderSales();
 renderDelivery();
+renderOrderList();
+renderDeliveryList();
 renderReportPanel();
 setupRowDnD('procBody', () => procRows, PROC_KEY, 'proc', sortProcRows,
   () => { if(procEditIndex !== null){ procEditIndex = null; document.getElementById('proc-name').value = ''; setProcMode(false); } },
@@ -4874,6 +5280,8 @@ window.addEventListener('storage', e => {
   renderProc();
   renderSales();
   renderDelivery();
+  renderOrderList();
+  renderDeliveryList();
   renderReportPanel();
   refreshQueryProcs();
   refreshQueryWorkers();
