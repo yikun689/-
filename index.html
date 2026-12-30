@@ -4510,6 +4510,10 @@ function renderOrderList(){
   olVisibleOrderIds = rows.map(r => r.item.id);
   olSel = new Set([...olSel].filter(id => olVisibleOrderIds.includes(id)));
   const totalAmount = rows.reduce((sum, r) => sum + (Number(r.item.amount) || 0), 0);
+  const totalQty = rows.reduce((sum, r) => sum + (Number(r.item.qty) || 0), 0);
+  const totalShipped = rows.reduce((sum, r) => sum + (Number(r.shipped) || 0), 0);
+  const totalRemain = rows.reduce((sum, r) => sum + (Number(r.remain) || 0), 0);
+  const round2 = v => Math.round(v * 100) / 100;
   body.innerHTML = rows.length ? rows.map(r => `
       <tr>
         <td><input type="checkbox" ${olSel.has(r.item.id) ? 'checked' : ''} onclick="toggleOrderListRow('${esc(r.item.id)}', this.checked)"></td>
@@ -4530,9 +4534,12 @@ function renderOrderList(){
         <td class="num">${r.remain}</td>
       </tr>`).join('') + `
       <tr style="font-weight:700;background:#faf6ef">
-        <td colspan="10">合计总金额</td>
+        <td colspan="9">合计</td>
+        <td class="num">${round2(totalQty)}</td>
         <td class="num">¥${totalAmount.toFixed(2)}</td>
-        <td colspan="5"></td>
+        <td colspan="3"></td>
+        <td class="num">${round2(totalShipped)}</td>
+        <td class="num">${round2(totalRemain)}</td>
       </tr>` : '<tr><td colspan="16"><div class="empty">没有符合筛选条件的订单明细</div></td></tr>';
   const all = document.getElementById('olAll');
   if(all) all.checked = rows.length > 0 && rows.every(r => olSel.has(r.item.id));
@@ -4610,6 +4617,10 @@ function renderDeliveryList(){
   dvlVisibleRowIds = rows.map(r => r.item.id);
   dvlSel = new Set([...dvlSel].filter(id => dvlVisibleRowIds.includes(id)));
   const totalAmount = rows.reduce((sum, r) => sum + (Number(r.item.amount) || 0), 0);
+  const totalQty = rows.reduce((sum, r) => sum + (Number(r.item.qty) || 0), 0);
+  const totalCollected = rows.reduce((sum, r) => sum + (Number(r.collected) || 0), 0);
+  const totalRemain = rows.reduce((sum, r) => sum + (Number(r.remain) || 0), 0);
+  const round2 = v => Math.round(v * 100) / 100;
   body.innerHTML = rows.length ? rows.map(r => `
       <tr>
         <td><input type="checkbox" ${dvlSel.has(r.item.id) ? 'checked' : ''} onclick="toggleDeliveryListRow('${esc(r.item.id)}', this.checked)"></td>
@@ -4631,9 +4642,12 @@ function renderDeliveryList(){
         <td class="num">${r.remain}</td>
       </tr>`).join('') + `
       <tr style="font-weight:700;background:#faf6ef">
-        <td colspan="12">合计总金额</td>
+        <td colspan="11">合计</td>
+        <td class="num">${round2(totalQty)}</td>
         <td class="num">¥${totalAmount.toFixed(2)}</td>
-        <td colspan="4"></td>
+        <td colspan="2"></td>
+        <td class="num">${round2(totalCollected)}</td>
+        <td class="num">${round2(totalRemain)}</td>
       </tr>` : '<tr><td colspan="17"><div class="empty">没有符合筛选条件的发货明细</div></td></tr>';
   const all = document.getElementById('dvlAll');
   if(all) all.checked = rows.length > 0 && rows.every(r => dvlSel.has(r.item.id));
