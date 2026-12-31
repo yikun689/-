@@ -30,9 +30,14 @@ button{font-family:inherit}
 .brand p{margin:1px 0 0;font-size:12px;color:var(--muted)}
 .month-chip{font-size:12.5px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);white-space:nowrap}
 main{max-width:1080px;margin:0 auto;padding:30px 32px 72px}
-.eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:.16em;color:var(--clay);font-weight:700}
-.hero{margin-bottom:22px}
-.hero h1{margin:0;font-size:clamp(24px,3vw,30px);line-height:1.25;letter-spacing:-.01em}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11.5px;letter-spacing:.16em;color:var(--clay);font-weight:700}
+.eyebrow::before{content:'';width:18px;height:2px;border-radius:2px;background:var(--clay)}
+.hero{position:relative;margin-bottom:26px;padding:26px 28px;border:1px solid #ecdcca;border-radius:20px;overflow:hidden;
+  background:radial-gradient(900px 300px at 88% -30%,#fbeee0 0%,rgba(251,238,224,0) 60%),
+    radial-gradient(600px 240px at -6% 120%,#f7ede1 0%,rgba(247,237,225,0) 62%),#fdf8f1}
+.hero::after{content:'';position:absolute;right:-40px;top:-50px;width:230px;height:230px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,rgba(180,95,60,.13),rgba(180,95,60,0) 70%)}
+.hero h1{position:relative;margin:0;font-size:clamp(24px,3vw,31px);line-height:1.25;letter-spacing:-.01em}
 .hero .sub{margin:8px 0 0;color:var(--muted);font-size:13.5px;max-width:620px}
 .entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
 .entry{appearance:none;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:var(--panel);
@@ -52,7 +57,8 @@ main{max-width:1080px;margin:0 auto;padding:30px 32px 72px}
 body.standalone #panel-report{margin-top:0;padding-top:0;border-top:0}
 body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 body.standalone #panel-sales{margin-top:0;padding-top:0;border-top:0}
-.panel-title{margin:0 0 4px;font-size:17px}
+.panel-title{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:17px}
+.panel-title::before{content:'';flex:none;width:4px;height:17px;border-radius:2px;background:linear-gradient(180deg,var(--clay-2),var(--clay))}
 .panel-desc{margin:0 0 18px;font-size:12.5px;color:var(--muted)}
 .crumbs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:14px}
 .crumb{border:0;background:none;color:var(--clay);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:4px 8px;border-radius:8px}
