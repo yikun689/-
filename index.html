@@ -74,12 +74,25 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .nav-row .sum-label{flex:none;font-weight:700;color:var(--clay);background:var(--clay-soft);border-radius:6px;padding:0 7px;white-space:nowrap}
 .nav-row .sum-items{min-width:0;color:var(--ink)}
 .nav-row .sum-items.none{color:var(--muted)}
+.rp-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.rp-crumb{font-size:12px;color:var(--muted)}
+.rp-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:0 0 20px}
+.rp-stat .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.rp-stat .stat b{display:block;font-size:17px;font-weight:700;line-height:1.25}
+.rp-stat .stat span{font-size:11.5px;color:var(--muted)}
+.worker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.worker-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.worker-head .tag{font-size:11px;padding:2px 8px}
+.nav-card .worker-head{margin-bottom:4px}
+.nav-card .worker-head .nav-name{margin-bottom:0;font-size:15px}
 .nav-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 .nav-grid.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .nav-grid.five .nav-card{padding:14px}
 .nav-grid.five .nav-card .nav-name{font-size:15px;margin-bottom:2px}
 .nav-grid.five .nav-card .nav-sub{margin-bottom:8px}
 .nav-grid.five .nav-card .nav-meta{font-size:12px}
+.nav-grid.keep{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.nav-grid.nextline{margin-top:14px}
 .nav-card{appearance:none;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--radius);padding:18px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 .nav-card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#decab9}
@@ -88,6 +101,11 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .nav-card .nav-sub{display:block;font-size:12px;color:var(--muted);margin-bottom:12px}
 .nav-card .nav-sub.tight{margin-bottom:4px}
 .nav-card .nav-meta{display:block;font-size:12.5px;font-weight:600;color:var(--clay)}
+.nav-group{margin-bottom:22px}
+.nav-group:last-child{margin-bottom:0}
+.nav-group-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 10px;
+  font-size:12.5px;font-weight:700;color:var(--clay);letter-spacing:.02em}
+.nav-group-title span{font-weight:400;font-size:11.5px;color:var(--muted)}
 .form-card{background:#faf5ec;border:1px solid #eedfce;border-radius:16px;padding:20px;margin-bottom:24px}
 .form-card h3{margin:0 0 16px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .form-card h3 span{font-size:11.5px;font-weight:500;color:var(--muted)}
@@ -114,7 +132,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .btn.ghost:hover{background:#f3ece2}
 .btn.sm{padding:6px 12px;font-size:12.5px;border-radius:9px}
-.list-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .list-head h3{margin:0;font-size:14px}
 .list-head span{font-size:12px;color:var(--muted)}
 .table-wrap{border:1px solid var(--line);border-radius:14px;overflow:auto;background:#fff}
@@ -152,10 +170,14 @@ tbody tr.total-row td{background:var(--clay-soft);border-top:1px solid #dcc3b3;f
 .msel-empty{font-size:12px;color:var(--muted);padding:6px;text-align:center}
 .filter-row .msel-btn{height:32px;border-radius:8px;font-size:12px;padding:0 8px}
 .filter-row .msel-panel{min-width:130px}
-td.num,th.num{text-align:right}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--clay-soft);color:var(--clay-dark)}
 .tag.off{background:#efe6d9;color:#8a7c6d}
+.tag.ok{background:var(--green-soft);color:var(--green)}
+.tag.warn{background:var(--amber-soft);color:var(--amber)}
 .money{font-weight:600}
+.toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-left:auto}
+.toolbar span{font-size:12px;color:var(--muted);white-space:nowrap}
 .link-btn{border:0;background:none;color:var(--clay);font-size:12.5px;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:7px}
 .link-btn:hover{background:var(--clay-soft)}
 .link-btn.del{color:#a4483f}
@@ -578,32 +600,40 @@ html.unlocked #lockMask{display:none}
   <section class="panel" id="panel-saleshome">
     <h2 class="panel-title">销售发货</h2>
     <p class="panel-desc"></p>
-    <div class="nav-grid">
-      <button type="button" class="nav-card" onclick="openSalesWindow('#soFormCard')">
-        <span class="nav-name">销售订单</span>
-        <span class="nav-sub">订单号自动编号 · 客户名称 · 订单日期 · 备注</span>
-        <span class="nav-meta" id="soCountMeta">共 0 条订单 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openDeliveryWindow('#dcFormCard')">
-        <span class="nav-name">送货单</span>
-        <span class="nav-sub">送货单号自动编号 · 客户名称 · 送货日期 · 发货明细</span>
-        <span class="nav-meta" id="dcCountMeta">共 0 条送货单 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openReceiptWindow('#rcFormCard')">
-        <span class="nav-name">收款单</span>
-        <span class="nav-sub">收款单号自动编号 · 客户名称 · 收款日期 · 收款明细</span>
-        <span class="nav-meta" id="rcCountMeta">共 0 条收款单 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openSalesOrderListWindow()">
-        <span class="nav-name">销售订单列表</span>
-        <span class="nav-sub">客户 / 订单号 / 日期 / 行状态筛选 · 已发货与未发货数量 · 批量改行状态</span>
-        <span class="nav-meta" id="olCountMeta">进入列表 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openDeliveryListWindow()">
-        <span class="nav-name">发货单列表</span>
-        <span class="nav-sub">客户 / 送货单号 / 日期 / 行状态筛选 · 批量改行状态</span>
-        <span class="nav-meta" id="dvlCountMeta">进入列表 ›</span>
-      </button>
+    <div class="nav-group">
+      <div class="nav-group-title">单据录入<span>先建单据，再进入明细维护</span></div>
+      <div class="nav-grid">
+        <button type="button" class="nav-card" onclick="openSalesWindow('#soFormCard')">
+          <span class="nav-name">销售订单</span>
+          <span class="nav-sub">订单号自动编号 · 客户名称 · 订单日期 · 备注</span>
+          <span class="nav-meta" id="soCountMeta">共 0 张订单 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openDeliveryWindow('#dcFormCard')">
+          <span class="nav-name">送货单</span>
+          <span class="nav-sub">送货单号自动编号 · 客户名称 · 送货日期 · 发货明细</span>
+          <span class="nav-meta" id="dcCountMeta">共 0 张送货单 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openReceiptWindow('#rcFormCard')">
+          <span class="nav-name">收款单</span>
+          <span class="nav-sub">收款单号自动编号 · 客户名称 · 收款日期 · 收款明细</span>
+          <span class="nav-meta" id="rcCountMeta">共 0 张收款单 ›</span>
+        </button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-title">汇总查询<span>跨单据筛选、批量处理与导出</span></div>
+      <div class="nav-grid">
+        <button type="button" class="nav-card" onclick="openSalesOrderListWindow()">
+          <span class="nav-name">销售订单列表</span>
+          <span class="nav-sub">客户 / 订单号 / 品名 / 日期 / 行状态筛选 · 已发货与未发货数量、金额 · 批量改行状态</span>
+          <span class="nav-meta" id="olCountMeta">进入列表 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openDeliveryListWindow()">
+          <span class="nav-name">发货单列表</span>
+          <span class="nav-sub">客户 / 送货单号 / 来源订单号 / 品名 / 日期 / 行状态筛选 · 已收款与未收款数量、金额</span>
+          <span class="nav-meta" id="dvlCountMeta">进入列表 ›</span>
+        </button>
+      </div>
     </div>
   </section>
 
@@ -619,7 +649,7 @@ html.unlocked #lockMask{display:none}
     <div class="nav-grid">
       <button type="button" class="nav-card" onclick="openBaseWindow('saleshome')">
         <span class="nav-name">销售发货</span>
-        <span class="nav-sub">销售订单 · 订单明细 · 送货单</span>
+        <span class="nav-sub">销售订单 · 送货单 · 收款单 · 订单与发货单汇总查询</span>
         <span class="nav-meta">进入菜单 ›</span>
       </button>
     </div>
@@ -849,7 +879,7 @@ html.unlocked #lockMask{display:none}
   <!-- 销售订单（二级窗口：新增表单 + 订单列表同窗口） -->
   <section class="panel" id="panel-salesmanage">
     <h2 class="panel-title">销售订单</h2>
-    <p class="panel-desc">订单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号；点击列表中的「维护明细」在新窗口录入品名、单价、数量与发货信息。</p>
+    <p class="panel-desc">订单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号；点击列表中的订单号或「维护明细」，在新窗口录入品名、单价、数量与发货信息。</p>
 
     <div class="form-card" id="soFormCard">
       <h3 id="soFormTitle">新增销售订单<span>订单号自动生成</span></h3>
@@ -901,35 +931,6 @@ html.unlocked #lockMask{display:none}
       </div>
     </div>
 
-    <div id="soDetailList">
-      <div class="list-head">
-        <h3 id="soDetailTitle">销售订单明细</h3>
-        <span id="soDetailHint">共 0 条</span>
-        <button type="button" class="btn ghost" id="soDetailAllBtn" style="display:none" onclick="setSalesDetailOrder(null)">查看全部订单</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:70px">序号</th>
-              <th>订单号</th>
-              <th>客户名称</th>
-              <th>订单日期</th>
-              <th>客户品名</th>
-              <th>单位</th>
-              <th class="num">单价（元）</th>
-              <th class="num">数量</th>
-              <th class="num">金额（元）</th>
-              <th>发货日期</th>
-              <th>行状态</th>
-              <th>订单备注</th>
-              <th>明细备注</th>
-            </tr>
-          </thead>
-          <tbody id="soDetailBody"></tbody>
-        </table>
-      </div>
-    </div>
   </section>
 
   <!-- 销售订单明细（二级窗口） -->
@@ -1164,7 +1165,7 @@ html.unlocked #lockMask{display:none}
 
     <div class="list-head">
       <h3>订单明细</h3>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div class="toolbar">
         <span id="olHint">共 0 行</span>
         <button type="button" class="btn ghost sm" onclick="exportOrderList()">导出数据</button>
         <button type="button" class="btn ghost sm" onclick="batchOrderListStatus('未发货')">批量设为未发货</button>
@@ -1223,7 +1224,7 @@ html.unlocked #lockMask{display:none}
 
     <div class="list-head">
       <h3>发货明细</h3>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div class="toolbar">
         <span id="dvlHint">共 0 行</span>
         <button type="button" class="btn ghost sm" onclick="exportDeliveryList()">导出数据</button>
         <button type="button" class="btn ghost sm" onclick="batchDeliveryListStatus('未收款')">批量设为未收款</button>
@@ -1604,7 +1605,6 @@ let salesItems = [];
 let curOrderId = null;
 let soEditIndex = null;
 let siEditId = null;
-let soDetailOrderId = null;
 let deliveries = [];
 let deliveryItems = [];
 let receipts = [];
@@ -1952,6 +1952,7 @@ async function syncFromCloud(){
     renderReceipt();
     renderOrderList();
     renderDeliveryList();
+    refreshSalesHome();
     renderReportPanel();
     refreshSalaryFilters();
     refreshQueryProcs();
@@ -2144,7 +2145,7 @@ function reportViewHomeHtml(){
   }
   return `
     <h2 class="panel-title">报表查看</h2>
-    <p class="panel-desc">单击下方报表，将在新窗口中打开。</p>
+    <p class="panel-desc"></p>
     <div class="nav-grid">
       <button type="button" class="nav-card" onclick="openQueryWindow()">
         <span class="nav-name">车间产量汇总表</span>
@@ -3306,7 +3307,45 @@ function setSalesOrderMode(editing){
   document.getElementById('soCancelBtn').style.display = editing ? '' : 'none';
 }
 
+/* 销售发货首页统计：各单据数量与金额、未发货/未收款金额 */
+function salesHomeStats(){
+  const round2 = v => Math.round(v * 100) / 100;
+  const sumAmount = arr => arr.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+  const unshipped = salesItems.reduce((s, it) => {
+    const remain = Math.max((Number(it.qty) || 0) - deliveryShippedQty(it.id), 0);
+    return s + remain * (Number(it.price) || 0);
+  }, 0);
+  const uncollected = deliveryItems.reduce((s, it) => {
+    const remain = Math.max((Number(it.qty) || 0) - receiptCollectedQty(it.id), 0);
+    return s + remain * (Number(it.price) || 0);
+  }, 0);
+  return {
+    orderAmount: round2(sumAmount(salesItems)),
+    receiptAmount: round2(sumAmount(receiptItems)),
+    unshipped: round2(unshipped),
+    uncollected: round2(uncollected)
+  };
+}
+
+function refreshSalesHome(){
+  const s = salesHomeStats();
+  const set = (id, text) => { const el = document.getElementById(id); if(el) el.textContent = text; };
+  set('soCountMeta', `共 ${salesOrders.length} 张订单 · ¥${s.orderAmount.toFixed(2)} ›`);
+  set('dcCountMeta', `共 ${deliveries.length} 张送货单 · 未收款 ¥${s.uncollected.toFixed(2)} ›`);
+  set('rcCountMeta', `共 ${receipts.length} 张收款单 · 已收 ¥${s.receiptAmount.toFixed(2)} ›`);
+  set('olCountMeta', `共 ${salesItems.length} 行明细 · 未发货 ¥${s.unshipped.toFixed(2)} ›`);
+  set('dvlCountMeta', `共 ${deliveryItems.length} 行明细 · 未收款 ¥${s.uncollected.toFixed(2)} ›`);
+}
+
+/* 行状态标签：已发货 / 已收款 为绿色，其余为琥珀色 */
+function statusTag(status){
+  const s = status || '';
+  const cls = (s === '已发货' || s === '已收款') ? 'ok' : 'warn';
+  return `<span class="tag ${cls}">${esc(s || '—')}</span>`;
+}
+
 function renderSales(){
+  refreshSalesHome();
   const body = document.getElementById('soBody');
   if(!body) return;
   refreshSalesCustomerOptions();
@@ -3315,7 +3354,7 @@ function renderSales(){
     return `
       <tr>
         <td class="num">${i + 1}</td>
-        <td><button type="button" class="link-btn" onclick="setSalesDetailOrder('${esc(o.id)}')">${esc(o.no)}</button></td>
+        <td><button type="button" class="link-btn" onclick="openSalesItemsWindow('${esc(o.id)}')">${esc(o.no)}</button></td>
         <td>${esc(o.customerName || '')}</td>
         <td>${esc(o.date || '')}</td>
         <td>${esc(o.remark || '')}</td>
@@ -3327,61 +3366,9 @@ function renderSales(){
         </td>
       </tr>`;
   }).join('') : '<tr><td colspan="7"><div class="empty">暂无销售订单，请在上方新增。</div></td></tr>';
-  document.getElementById('soHint').textContent = `共 ${salesOrders.length} 条`;
-  const soMeta = document.getElementById('soCountMeta');
-  if(soMeta) soMeta.textContent = `共 ${salesOrders.length} 条订单 ›`;
-  renderSalesDetailList();
+  const orderTotal = salesItems.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+  document.getElementById('soHint').textContent = `共 ${salesOrders.length} 条 · 明细金额合计 ¥${orderTotal.toFixed(2)}`;
   renderSalesItems();
-}
-
-function renderSalesDetailList(){
-  const body = document.getElementById('soDetailBody');
-  if(!body) return;
-  const selected = salesOrders.find(o => o.id === soDetailOrderId) || null;
-  if(soDetailOrderId && !selected) soDetailOrderId = null;
-  const orders = soDetailOrderId ? salesOrders.filter(o => o.id === soDetailOrderId) : salesOrders;
-  const rows = [];
-  orders.forEach(o => {
-    salesItems.filter(it => it.orderId === o.id).forEach(it => rows.push({order: o, item: it}));
-  });
-  const titleEl = document.getElementById('soDetailTitle');
-  if(titleEl) titleEl.textContent = selected ? `销售订单明细（订单 ${selected.no}）` : '销售订单明细';
-  const allBtn = document.getElementById('soDetailAllBtn');
-  if(allBtn) allBtn.style.display = selected ? '' : 'none';
-  const totals = rows.reduce((a, r) => {
-    a.qty += Number(r.item.qty) || 0;
-    a.amount += Number(r.item.amount) || 0;
-    return a;
-  }, {qty: 0, amount: 0});
-  body.innerHTML = rows.length ? rows.map((r, i) => `
-    <tr>
-      <td class="num">${i + 1}</td>
-      <td>${esc(r.order.no)}</td>
-      <td>${esc(r.order.customerName || '')}</td>
-      <td>${esc(r.order.date || '')}</td>
-      <td>${esc(r.item.name)}</td>
-      <td>${esc(r.item.unit || '')}</td>
-      <td class="num">${(Number(r.item.price) || 0).toFixed(2)}</td>
-      <td class="num">${r.item.qty}</td>
-      <td class="num money">${(Number(r.item.amount) || 0).toFixed(2)}</td>
-      <td>${esc(r.item.shipDate || '')}</td>
-      <td>${esc(r.item.status || '')}</td>
-      <td>${esc(r.order.remark || '')}</td>
-      <td>${esc(r.item.remark || '')}</td>
-    </tr>`).join('') : '<tr><td colspan="13"><div class="empty">暂无销售订单明细。</div></td></tr>';
-  const hint = document.getElementById('soDetailHint');
-  if(hint) hint.textContent = `共 ${rows.length} 条 · 数量合计 ${totals.qty} · 金额合计 ¥${totals.amount.toFixed(2)}`;
-  const meta = document.getElementById('soItemCountMeta');
-  if(meta) meta.textContent = `共 ${rows.length} 条明细 ›`;
-}
-
-function setSalesDetailOrder(id){
-  soDetailOrderId = id || null;
-  renderSalesDetailList();
-  if(id){
-    const block = document.getElementById('soDetailList');
-    if(block && block.scrollIntoView) block.scrollIntoView({behavior: 'smooth', block: 'start'});
-  }
 }
 
 function openSalesWindow(hash){
@@ -3462,7 +3449,6 @@ async function delSalesOrder(i){
   salesOrders.splice(i, 1);
   salesItems = salesItems.filter(it => it.orderId !== o.id);
   if(curOrderId === o.id) curOrderId = null;
-  if(soDetailOrderId === o.id) soDetailOrderId = null;
   if(soEditIndex !== null){
     if(soEditIndex === i) cancelSalesOrderEdit();
     else if(soEditIndex > i) soEditIndex--;
@@ -3517,14 +3503,15 @@ function renderSalesItems(){
       <td class="num">${it.qty}</td>
       <td class="num money">${(Number(it.amount) || 0).toFixed(2)}</td>
       <td>${esc(it.shipDate || '')}</td>
-      <td>${esc(it.status || '')}</td>
+      <td>${statusTag(it.status)}</td>
       <td>${esc(it.remark || '')}</td>
       <td class="num">
         <button type="button" class="link-btn" onclick="editSalesItem('${esc(it.id)}')">修改</button>
         <button type="button" class="link-btn del" onclick="delSalesItem('${esc(it.id)}')">删除</button>
       </td>
     </tr>`).join('') : '<tr><td colspan="10"><div class="empty">该订单暂无明细，请在上方添加。</div></td></tr>';
-  document.getElementById('siHint').textContent = `共 ${list.length} 条`;
+  const totalAmount = list.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+  document.getElementById('siHint').textContent = `共 ${list.length} 条 · 金额合计 ¥${totalAmount.toFixed(2)}`;
   document.getElementById('si-no').value = list.length + 1;
 }
 
@@ -3715,8 +3702,7 @@ function salesItemSeq(orderId, itemId){
 }
 
 function renderDelivery(){
-  const meta = document.getElementById('dcCountMeta');
-  if(meta) meta.textContent = `共 ${deliveries.length} 条送货单 ›`;
+  refreshSalesHome();
   const body = document.getElementById('dcBody');
   if(!body) return;
   refreshDeliveryCustomerOptions();
@@ -3738,8 +3724,12 @@ function renderDelivery(){
         </td>
       </tr>`;
   }).join('') : '<tr><td colspan="7"><div class="empty">暂无送货单，请在上方新增。</div></td></tr>';
+  const uncollected = deliveryItems.reduce((s, it) => {
+    const remain = Math.max((Number(it.qty) || 0) - receiptCollectedQty(it.id), 0);
+    return s + remain * (Number(it.price) || 0);
+  }, 0);
   const hint = document.getElementById('dcHint');
-  if(hint) hint.textContent = `共 ${deliveries.length} 条`;
+  if(hint) hint.textContent = `共 ${deliveries.length} 条 · 未收款金额 ¥${uncollected.toFixed(2)}`;
   renderDeliveryItems();
 }
 
@@ -3812,7 +3802,7 @@ function renderDeliveryItems(){
       <td class="num">${(Number(it.price) || 0).toFixed(2)}</td>
       <td class="num">${it.qty}</td>
       <td class="num money">${(Number(it.amount) || 0).toFixed(2)}</td>
-      <td>${esc(it.status || '')}</td>
+      <td>${statusTag(it.status)}</td>
       <td>${esc(it.remark || '')}</td>
       <td class="num">
         <button type="button" class="link-btn" onclick="editDeliveryItem('${esc(it.id)}')">修改</button>
@@ -4138,11 +4128,10 @@ function setReceiptMode(editing){
 }
 
 function renderReceipt(){
+  refreshSalesHome();
   const body = document.getElementById('rcBody');
   if(!body) return;
   refreshReceiptCustomerOptions();
-  const meta = document.getElementById('rcCountMeta');
-  if(meta) meta.textContent = `共 ${receipts.length} 条收款单 ›`;
   body.innerHTML = receipts.length ? receipts.map((o, i) => {
     const n = receiptItems.filter(it => it.receiptId === o.id).length;
     return `
@@ -4160,7 +4149,8 @@ function renderReceipt(){
         </td>
       </tr>`;
   }).join('') : '<tr><td colspan="7"><div class="empty">暂无收款单，请在上方新增。</div></td></tr>';
-  document.getElementById('rcHint').textContent = `共 ${receipts.length} 条`;
+  const receiptTotal = receiptItems.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+  document.getElementById('rcHint').textContent = `共 ${receipts.length} 条 · 收款金额合计 ¥${receiptTotal.toFixed(2)}`;
 }
 
 function openReceiptWindow(hash){
@@ -4389,14 +4379,15 @@ function renderReceiptItems(){
         <td>${esc(it.unit || '')}</td>
         <td class="num">${(Number(it.price) || 0).toFixed(2)}</td>
         <td class="num">${it.qty}</td>
-        <td class="num">${(Number(it.amount) || 0).toFixed(2)}</td>
+        <td class="num money">${(Number(it.amount) || 0).toFixed(2)}</td>
         <td>${esc(it.remark || '')}</td>
         <td class="num">
           <button type="button" class="link-btn" onclick="editReceiptItem('${esc(it.id)}')">修改</button>
           <button type="button" class="link-btn del" onclick="delReceiptItem('${esc(it.id)}')">删除</button>
         </td>
       </tr>`).join('') : '<tr><td colspan="10"><div class="empty">暂无收款明细，请在上方新增。</div></td></tr>';
-  document.getElementById('riHint').textContent = `共 ${list.length} 条`;
+  const receiptTotal = list.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+  document.getElementById('riHint').textContent = `共 ${list.length} 条 · 收款金额合计 ¥${receiptTotal.toFixed(2)}`;
 }
 
 function editReceiptItem(id){
@@ -4577,16 +4568,16 @@ function renderOrderList(){
         <td>${esc(r.item.unit || '')}</td>
         <td class="num">${(Number(r.item.price) || 0).toFixed(2)}</td>
         <td class="num">${r.item.qty}</td>
-        <td class="num">${(Number(r.item.amount) || 0).toFixed(2)}</td>
+        <td class="num money">${(Number(r.item.amount) || 0).toFixed(2)}</td>
         <td>${esc(r.item.shipDate || '')}</td>
-        <td>${esc(r.item.status || '未发货')}</td>
+        <td>${statusTag(r.item.status || '未发货')}</td>
         <td>${esc(r.item.remark || '')}</td>
         <td class="num">${r.shipped}</td>
         <td class="num">${r.remain}</td>
         <td class="num">${shippedAmount(r).toFixed(2)}</td>
         <td class="num">${remainAmount(r).toFixed(2)}</td>
       </tr>`).join('') + `
-      <tr style="font-weight:700;background:#faf6ef">
+      <tr class="total-row">
         <td colspan="9">合计</td>
         <td class="num">${round2(totalQty)}</td>
         <td class="num">¥${totalAmount.toFixed(2)}</td>
@@ -4698,15 +4689,15 @@ function renderDeliveryList(){
         <td>${esc(r.item.unit || '')}</td>
         <td class="num">${(Number(r.item.price) || 0).toFixed(2)}</td>
         <td class="num">${r.item.qty}</td>
-        <td class="num">${(Number(r.item.amount) || 0).toFixed(2)}</td>
-        <td>${esc(r.item.status || '未收款')}</td>
+        <td class="num money">${(Number(r.item.amount) || 0).toFixed(2)}</td>
+        <td>${statusTag(r.item.status || '未收款')}</td>
         <td>${esc(r.item.remark || '')}</td>
         <td class="num">${r.collected}</td>
         <td class="num">${r.remain}</td>
         <td class="num">${collectedAmount(r).toFixed(2)}</td>
         <td class="num">${remainAmount(r).toFixed(2)}</td>
       </tr>`).join('') + `
-      <tr style="font-weight:700;background:#faf6ef">
+      <tr class="total-row">
         <td colspan="11">合计</td>
         <td class="num">${round2(totalQty)}</td>
         <td class="num">¥${totalAmount.toFixed(2)}</td>
@@ -5501,26 +5492,68 @@ function copyReport(i){
 }
 
 function reportDeptHtml(){
+  const yester = dayStrOffset(-1);
+  const today = todayStr();
+
+  /* 一次遍历汇总各车间的累计/昨日/今日报工条数 */
+  const statMap = {};
+  reportRows.forEach(r => {
+    if(!r.dept) return;
+    const s = statMap[r.dept] || (statMap[r.dept] = {total: 0, yester: 0, today: 0});
+    s.total++;
+    if(r.date === yester) s.yester++;
+    if(r.date === today) s.today++;
+  });
+  const workerCount = {};
+  workerRows.forEach(w => { if(w.dept) workerCount[w.dept] = (workerCount[w.dept] || 0) + 1; });
+  const stat = d => statMap[d] || {total: 0, yester: 0, today: 0};
+
+  const card = d => {
+    const s = stat(d);
+    const wn = workerCount[d] || 0;
+    const tag = !wn
+      ? '<span class="tag warn">暂无工人</span>'
+      : (s.today ? `<span class="tag ok">今日已报 ${s.today}</span>` : '<span class="tag warn">今日未报</span>');
+    return `
+        <button type="button" class="nav-card" data-dept="${esc(d)}" onclick="openReportWindow(this.dataset.dept)">
+          <span class="worker-head"><span class="nav-name">${esc(d)}</span>${tag}</span>
+          <span class="nav-sub tight">${wn} 名工人</span>
+          <span class="nav-sub">昨日 ${s.yester} 条 · 今日 ${s.today} 条</span>
+          <span class="nav-meta">${s.total} 条报工单 ›</span>
+        </button>`;
+  };
+  const group = (title, arr) => {
+    if(!arr.length) return '';
+    const todaySum = arr.reduce((n, d) => n + stat(d).today, 0);
+    return `
+      <div class="nav-group">
+        <div class="nav-group-title">${title}<span>${arr.length} 个车间 · 今日 ${todaySum} 条</span></div>
+        <div class="nav-grid${arr.length === 5 ? ' five' : ' keep'}">${arr.map(card).join('')}</div>
+      </div>`;
+  };
+
+  /* 名称含「华茂」的车间单独另起一组显示 */
+  const normalDepts = DEPTS.filter(d => !String(d || '').includes('华茂'));
+  const huamaoDepts = DEPTS.filter(d => String(d || '').includes('华茂'));
+  const sum = DEPTS.reduce((a, d) => {
+    const s = stat(d);
+    a.yester += s.yester; a.today += s.today; a.total += s.total;
+    return a;
+  }, {yester: 0, today: 0, total: 0});
+  const workerTotal = DEPTS.reduce((n, d) => n + (workerCount[d] || 0), 0);
+
   return `
     <h2 class="panel-title">报工单</h2>
     <p class="panel-desc"></p>
-    <div class="nav-grid${DEPTS.length === 5 ? ' five' : ''}">
-      ${DEPTS.map(d => {
-        const wn = workerRows.filter(w => w.dept === d).length;
-        const rn = reportRows.filter(r => r.dept === d).length;
-        const yester = dayStrOffset(-1);
-        const today = todayStr();
-        const yn = reportRows.filter(r => r.dept === d && r.date === yester).length;
-        const tn = reportRows.filter(r => r.dept === d && r.date === today).length;
-        return `
-        <button type="button" class="nav-card" data-dept="${esc(d)}" onclick="openReportWindow(this.dataset.dept)">
-          <span class="nav-name">${esc(d)}</span>
-          <span class="nav-sub tight">${wn} 名工人</span>
-          <span class="nav-sub">昨日 ${yn} 条 · 今日 ${tn} 条</span>
-          <span class="nav-meta">${rn} 条报工单 ›</span>
-        </button>`;
-      }).join('')}
-    </div>`;
+    <div class="rp-stat">
+      <div class="stat"><b>${DEPTS.length}</b><span>生产车间</span></div>
+      <div class="stat"><b>${workerTotal}</b><span>工人</span></div>
+      <div class="stat"><b>${sum.yester}</b><span>昨日报工</span></div>
+      <div class="stat"><b>${sum.today}</b><span>今日报工</span></div>
+      <div class="stat"><b>${sum.total}</b><span>累计报工</span></div>
+    </div>
+    ${group('益昆车间', normalDepts)}
+    ${group('华茂车间', huamaoDepts)}`;
 }
 
 function reportWorkerHtml(dept){
@@ -5541,25 +5574,64 @@ function reportWorkerHtml(dept){
   });
   const yester = dayStrOffset(-1);
   const today = todayStr();
+
+  /* 一次遍历汇总每个工人的累计/昨日/今日报工条数 */
+  const stat = {};
+  reportRows.forEach(r => {
+    if(r.dept !== dept) return;
+    const s = stat[r.worker] || (stat[r.worker] = {total: 0, yester: 0, today: 0});
+    s.total++;
+    if(r.date === yester) s.yester++;
+    if(r.date === today) s.today++;
+  });
+  const deptStat = Object.values(stat).reduce((a, s) => {
+    a.total += s.total; a.yester += s.yester; a.today += s.today;
+    return a;
+  }, {total: 0, yester: 0, today: 0});
+
   return `
+    <div class="rp-bar">
+      <button type="button" class="btn ghost sm" onclick="reportBackToDeptList()">‹ 返回车间列表</button>
+      <span class="rp-crumb">报工单 / ${esc(dept)}</span>
+    </div>
     <h2 class="panel-title">${esc(dept)}</h2>
-    <p class="panel-desc">按车间工人基础表中的工序分组显示，选择工人查看或登记其报工单。</p>
-    ${list.length ? [...groups.entries()].map(([proc, ws]) => `
+    <p class="panel-desc"></p>
+    <div class="rp-stat">
+      <div class="stat"><b>${list.length}</b><span>工人</span></div>
+      <div class="stat"><b>${groups.size}</b><span>工序分组</span></div>
+      <div class="stat"><b>${deptStat.yester}</b><span>昨日报工</span></div>
+      <div class="stat"><b>${deptStat.today}</b><span>今日报工</span></div>
+      <div class="stat"><b>${deptStat.total}</b><span>累计报工</span></div>
+    </div>
+    ${list.length ? [...groups.entries()].map(([proc, ws]) => {
+      const gToday = ws.reduce((s, w) => s + ((stat[w.name] || {}).today || 0), 0);
+      return `
       <div class="proc-group">
-        <div class="proc-group-title">工序：${esc(proc)}<span>${ws.length} 人</span></div>
-        <div class="nav-list">${ws.map(w => {
-          const n = reportRows.filter(r => r.dept === dept && r.worker === w.name).length;
+        <div class="proc-group-title">工序：${esc(proc)}<span>${ws.length} 人 · 今日 ${gToday} 条</span></div>
+        <div class="worker-grid">${ws.map(w => {
+          const s = stat[w.name] || {total: 0, yester: 0, today: 0};
+          const todayTag = s.today
+            ? `<span class="tag ok">今日已报 ${s.today}</span>`
+            : '<span class="tag warn">今日未报</span>';
           return `
           <button type="button" class="nav-row" data-dept="${esc(dept)}" data-worker="${esc(w.name)}" onclick="openReportWindow(this.dataset.dept, this.dataset.worker)">
             <span class="nav-main">
-              <span class="nav-name">${esc(w.name)}</span>
-              <span class="nav-sub">${esc(dept)}</span>
+              <span class="worker-head"><span class="nav-name">${esc(w.name)}</span>${todayTag}</span>
               <span class="nav-sum">${workerSummaryLine(dept, w.name, yester, '昨日')}${workerSummaryLine(dept, w.name, today, '当日')}</span>
             </span>
-            <span class="nav-meta">${n} 条报工单 ›</span>
+            <span class="nav-meta">${s.total} 条报工单 ›</span>
           </button>`;
         }).join('')}</div>
-      </div>`).join('') : '<div class="empty">该车间在「车间工人基础表」中暂无工人，请先维护。</div>'}`;
+      </div>`;
+    }).join('') : '<div class="empty">该车间在「车间工人基础表」中暂无工人，请先维护。</div>'}`;
+}
+
+/* 二级界面返回车间卡片列表 */
+function reportBackToDeptList(){
+  rpDept = null;
+  rpWorker = null;
+  rpEditIndex = null;
+  renderReportPanel();
 }
 
 function reportRecordHtml(dept, worker){
@@ -5936,6 +6008,7 @@ renderReceipt();
 renderReceiptItems();
 renderOrderList();
 renderDeliveryList();
+refreshSalesHome();
 renderReportPanel();
 setupRowDnD('procBody', () => procRows, PROC_KEY, 'proc', sortProcRows,
   () => { if(procEditIndex !== null){ procEditIndex = null; document.getElementById('proc-name').value = ''; setProcMode(false); } },
