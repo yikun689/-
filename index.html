@@ -88,6 +88,12 @@ body.standalone #panel-sales{margin-top:0;padding-top:0;border-top:0}
 .nav-grid.five .nav-card .nav-meta{font-size:12px}
 .nav-grid.keep{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .nav-grid.wide{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.nav-grid.dept-cards{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
+.nav-grid.dept-cards .nav-card{padding:12px 14px;border-radius:12px}
+.nav-grid.dept-cards .nav-card .nav-name{font-size:13.5px}
+.nav-grid.dept-cards .nav-card .nav-sub{font-size:11.5px;margin-bottom:6px}
+.nav-grid.dept-cards .nav-card .nav-sub.tight{margin-bottom:3px}
+.nav-grid.dept-cards .nav-card .nav-meta{font-size:11.5px}
 .nav-grid.nextline{margin-top:14px}
 .nav-card{appearance:none;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--radius);padding:18px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
@@ -5541,7 +5547,7 @@ function reportDeptHtml(){
     return `
       <div class="nav-group">
         <div class="nav-group-title">${title}<span>${arr.length} 个车间 · 今日 ${todaySum} 条</span></div>
-        <div class="nav-grid${arr.length === 5 ? ' five' : ' keep'}">${arr.map(card).join('')}</div>
+        <div class="nav-grid dept-cards">${arr.map(card).join('')}</div>
       </div>`;
   };
 
