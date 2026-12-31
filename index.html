@@ -400,7 +400,7 @@ html.unlocked #lockMask{display:none}
           <input id="d-name" placeholder="如 成型车间" autocomplete="off">
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">保存后报工单一、二级界面同步显示该车间</span>
+          <span class="form-tip"></span>
           <button type="button" class="btn ghost" id="deptCancelBtn" style="display:none" onclick="cancelDeptEdit()">取消修改</button>
           <button type="submit" class="btn primary" id="deptSubmitBtn">保存记录</button>
         </div>
@@ -2697,6 +2697,11 @@ function savePrice(ev){
 async function delPrice(i){
   const target = priceRows[i];
   if(!target) return;
+  const usedByReport = reportRows.filter(r => r.name === target.name && r.proc === target.proc && (Number(r.per) || 0) === (Number(target.per) || 0)).length;
+  if(usedByReport){
+    toast(`「${target.name} · ${target.proc}」已被 ${usedByReport} 条报工单引用，不能删除`, 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除「${target.name} · ${target.proc}」这条工价记录吗？`)) return;
   const [item] = priceRows.splice(i, 1);
   if(editIndex !== null){
@@ -2852,6 +2857,11 @@ function saveWorker(ev){
 async function delWorker(i){
   const target = workerRows[i];
   if(!target) return;
+  const usedByReport = reportRows.filter(r => r.dept === target.dept && r.worker === target.name).length;
+  if(usedByReport){
+    toast(`工人「${target.name}」已被 ${usedByReport} 条报工单引用，不能删除`, 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除工人「${target.name}」的记录吗？`)) return;
   const [item] = workerRows.splice(i, 1);
   if(workerEditIndex !== null){
@@ -2950,6 +2960,12 @@ function saveDept(ev){
 async function delDept(i){
   const target = deptRows[i];
   if(!target) return;
+  const usedByWorker = workerRows.filter(w => w.dept === target.name).length;
+  const usedByReport = reportRows.filter(r => r.dept === target.name).length;
+  if(usedByWorker || usedByReport){
+    toast(`车间「${target.name}」已被 ${usedByWorker} 名工人、${usedByReport} 条报工单引用，不能删除`, 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除生产车间「${target.name}」吗？`)) return;
   const [item] = deptRows.splice(i, 1);
   if(deptEditIndex !== null){
@@ -3058,6 +3074,13 @@ function saveProc(e){
 async function delProc(i){
   const target = procRows[i];
   if(!target) return;
+  const usedByPrice = priceRows.filter(p => p.proc === target.name).length;
+  const usedByWorker = workerRows.filter(w => w.proc === target.name).length;
+  const usedByReport = reportRows.filter(r => r.proc === target.name).length;
+  if(usedByPrice || usedByWorker || usedByReport){
+    toast(`工序「${target.name}」已被 ${usedByPrice} 条工价、${usedByWorker} 名工人、${usedByReport} 条报工单引用，不能删除`, 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除工序「${target.name}」吗？`)) return;
   const [item] = procRows.splice(i, 1);
   if(procEditIndex !== null){
@@ -3186,6 +3209,13 @@ function saveCustomer(ev){
 async function delCustomer(i){
   const c = customerRows[i];
   if(!c) return;
+  const orderCount = salesOrders.filter(o => o.customerId === c.id).length;
+  const deliveryCount = deliveries.filter(d => d.customerId === c.id).length;
+  const receiptCount = receipts.filter(r => r.customerId === c.id).length;
+  if(orderCount || deliveryCount || receiptCount){
+    toast(`客户「${c.name}」已被 ${orderCount} 张销售订单、${deliveryCount} 张送货单、${receiptCount} 张收款单引用，不能删除`, 'warn');
+    return;
+  }
   const items = customerItemRows.filter(it => it.customerId === c.id);
   if(!await askConfirm(`确定删除客户「${c.name}」的价目单吗？其下 ${items.length} 条明细将一并删除。`)) return;
   customerRows.splice(i, 1);
@@ -3232,6 +3262,15 @@ async function delCustomerItem(id){
   const idx = customerItemRows.findIndex(it => it.id === id);
   if(idx < 0) return;
   const item = customerItemRows[idx];
+  const usedBySales = salesItems.filter(it => {
+    if(it.name !== item.name) return false;
+    const o = salesOrders.find(x => x.id === it.orderId);
+    return !!o && o.customerId === item.customerId;
+  }).length;
+  if(usedBySales){
+    toast(`品名「${item.name}」已被 ${usedBySales} 条销售订单明细引用，不能删除`, 'warn');
+    return;
+  }
   if(!await askConfirm(`确定删除「${item.name}」这条价格明细吗？`)) return;
   customerItemRows.splice(idx, 1);
   saveStore(CUSTOMER_ITEM_KEY, customerItemRows);
