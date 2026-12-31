@@ -292,7 +292,7 @@ html.unlocked #lockMask{display:none}
           <input id="f-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" onblur="formatPrice(this)">
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">保存后自动按序编号，报工单的每板/每斗按此表带出</span>
+          <span class="form-tip"></span>
           <button type="button" class="btn ghost" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消修改</button>
           <button type="submit" class="btn primary" id="submitBtn">保存记录</button>
         </div>
@@ -352,7 +352,7 @@ html.unlocked #lockMask{display:none}
           </select>
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">保存后可在报工登记中选择该工人</span>
+          <span class="form-tip"></span>
           <button type="button" class="btn ghost" id="workerCancelBtn" style="display:none" onclick="cancelWorkerEdit()">取消修改</button>
           <button type="submit" class="btn primary" id="workerSubmitBtn">保存记录</button>
         </div>
@@ -442,7 +442,7 @@ html.unlocked #lockMask{display:none}
           <input id="proc-name" placeholder="如 上釉" autocomplete="off">
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">保存后各表单的工序字段将引用此列表</span>
+          <span class="form-tip"></span>
           <button type="button" class="btn ghost" id="procCancelBtn" style="display:none" onclick="cancelProcEdit()">取消修改</button>
           <button type="submit" class="btn primary" id="procSubmitBtn">保存记录</button>
         </div>
@@ -473,7 +473,7 @@ html.unlocked #lockMask{display:none}
     <p class="panel-desc">先登记客户价目单表头（客户名称、日期、备注），再在下方维护该客户的品名、单位与单价明细。</p>
 
     <div class="form-card">
-      <h3 id="custFormTitle">新增客户价目单<span>日期默认当天</span></h3>
+      <h3 id="custFormTitle">新增客户价目单<span></span></h3>
       <form id="custForm" class="form-grid" onsubmit="return saveCustomer(event)">
         <div class="field">
           <label>客户名称</label>
@@ -488,7 +488,7 @@ html.unlocked #lockMask{display:none}
           <input id="c-remark" maxlength="200" placeholder="选填">
         </div>
         <div class="form-actions" style="grid-column:1/-1">
-          <span class="form-tip">保存表头后在下方「价目明细」区添加该客户的品名与单价</span>
+          <span class="form-tip"></span>
           <button type="button" class="btn ghost" id="custCancelBtn" style="display:none" onclick="cancelCustomerEdit()">取消修改</button>
           <button type="submit" class="btn primary" id="custSubmitBtn">保存客户价目单</button>
         </div>
