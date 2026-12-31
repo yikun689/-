@@ -1160,7 +1160,7 @@ html.unlocked #lockMask{display:none}
   <!-- 销售订单列表（销售模块二级窗口） -->
   <section class="panel" id="panel-orderlist">
     <h2 class="panel-title">销售订单列表</h2>
-    <p class="panel-desc">按客户名称、订单号、订单日期范围、行状态及未发货数量筛选，逐行显示订单表头与明细字段，并计算已发货数量与未发货数量；可勾选多行批量修改行状态。</p>
+    <p class="panel-desc">按客户名称、订单号、客户品名、订单日期范围、行状态及未发货数量筛选，逐行显示订单表头与明细字段，并计算已发货/未发货的数量与金额；可勾选多行批量修改行状态。</p>
 
     <div class="list-head">
       <h3>订单明细</h3>
@@ -1192,13 +1192,15 @@ html.unlocked #lockMask{display:none}
             <th>明细备注</th>
             <th class="num">已发货数量</th>
             <th class="num">未发货数量</th>
+            <th class="num">已发货金额（元）</th>
+            <th class="num">未发货金额（元）</th>
           </tr>
           <tr class="filter-row">
             <th></th>
             <th><input type="text" id="ol-no" placeholder="订单号" oninput="renderOrderList()"></th>
             <th><select id="ol-customer" onchange="renderOrderList()"></select></th>
             <th><div class="date-range"><input type="date" id="ol-from" onchange="renderOrderList()"><input type="date" id="ol-to" onchange="renderOrderList()"></div></th>
-            <th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th>
+            <th></th><th></th><th><input type="text" id="ol-name" placeholder="客户品名" oninput="renderOrderList()"></th><th></th><th></th><th></th><th></th><th></th>
             <th><select id="ol-status" onchange="renderOrderList()">
               <option value="">全部状态</option><option value="未发货">未发货</option><option value="已发货">已发货</option>
             </select></th>
@@ -1206,6 +1208,7 @@ html.unlocked #lockMask{display:none}
             <th><select id="ol-remain" onchange="renderOrderList()">
               <option value="">全部</option><option value="gt">未发货数量&gt;0</option><option value="le">未发货数量≤0</option>
             </select></th>
+            <th></th><th></th>
           </tr>
         </thead>
         <tbody id="olBody"></tbody>
@@ -1216,7 +1219,7 @@ html.unlocked #lockMask{display:none}
   <!-- 发货单列表（销售模块二级窗口） -->
   <section class="panel" id="panel-dvlist">
     <h2 class="panel-title">发货单列表</h2>
-    <p class="panel-desc">按客户名称、送货单号、送货日期范围与行状态筛选，逐行显示送货单表头与发货明细字段；可勾选多行批量修改行状态。</p>
+    <p class="panel-desc">按客户名称、送货单号、来源订单号、客户品名、送货日期范围与行状态筛选，逐行显示送货单表头与发货明细字段；可勾选多行批量修改行状态。</p>
 
     <div class="list-head">
       <h3>发货明细</h3>
@@ -1249,13 +1252,15 @@ html.unlocked #lockMask{display:none}
             <th>明细备注</th>
             <th class="num">已收款数量</th>
             <th class="num">未收款数量</th>
+            <th class="num">已收款金额（元）</th>
+            <th class="num">未收款金额（元）</th>
           </tr>
           <tr class="filter-row">
             <th></th>
             <th><input type="text" id="dvl-no" placeholder="送货单号" oninput="renderDeliveryList()"></th>
             <th><select id="dvl-customer" onchange="renderDeliveryList()"></select></th>
             <th><div class="date-range"><input type="date" id="dvl-from" onchange="renderDeliveryList()"><input type="date" id="dvl-to" onchange="renderDeliveryList()"></div></th>
-            <th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th>
+            <th></th><th></th><th><input type="text" id="dvl-ono" placeholder="来源订单号" oninput="renderDeliveryList()"></th><th></th><th><input type="text" id="dvl-name" placeholder="客户品名" oninput="renderDeliveryList()"></th><th></th><th></th><th></th><th></th>
             <th><select id="dvl-status" onchange="renderDeliveryList()">
               <option value="">全部状态</option><option value="未收款">未收款</option><option value="已收款">已收款</option>
             </select></th>
@@ -1263,6 +1268,7 @@ html.unlocked #lockMask{display:none}
             <th><select id="dvl-remain" onchange="renderDeliveryList()">
               <option value="">全部</option><option value="gt">未收款数量&gt;0</option><option value="le">未收款数量≤0</option>
             </select></th>
+            <th></th><th></th>
           </tr>
         </thead>
         <tbody id="dvlBody"></tbody>
@@ -4473,6 +4479,7 @@ function refreshDeliveryListCustomerOptions(){
 function orderListRows(){
   const cust = document.getElementById('ol-customer').value;
   const no = document.getElementById('ol-no').value.trim();
+  const name = document.getElementById('ol-name').value.trim();
   const from = document.getElementById('ol-from').value;
   const to = document.getElementById('ol-to').value;
   const status = document.getElementById('ol-status').value;
@@ -4482,6 +4489,7 @@ function orderListRows(){
     salesItems.filter(it => it.orderId === o.id).forEach((it, idx) => {
       if(cust && o.customerId !== cust) return;
       if(no && !(o.no || '').includes(no)) return;
+      if(name && !(it.name || '').includes(name)) return;
       if(from && (o.date || '') < from) return;
       if(to && (o.date || '') > to) return;
       if(status && (it.status || '未发货') !== status) return;
@@ -4514,6 +4522,10 @@ function renderOrderList(){
   const totalShipped = rows.reduce((sum, r) => sum + (Number(r.shipped) || 0), 0);
   const totalRemain = rows.reduce((sum, r) => sum + (Number(r.remain) || 0), 0);
   const round2 = v => Math.round(v * 100) / 100;
+  const shippedAmount = r => round2((Number(r.shipped) || 0) * (Number(r.item.price) || 0));
+  const remainAmount = r => round2((Number(r.remain) || 0) * (Number(r.item.price) || 0));
+  const totalShippedAmount = rows.reduce((sum, r) => sum + shippedAmount(r), 0);
+  const totalRemainAmount = rows.reduce((sum, r) => sum + remainAmount(r), 0);
   body.innerHTML = rows.length ? rows.map(r => `
       <tr>
         <td><input type="checkbox" ${olSel.has(r.item.id) ? 'checked' : ''} onclick="toggleOrderListRow('${esc(r.item.id)}', this.checked)"></td>
@@ -4532,6 +4544,8 @@ function renderOrderList(){
         <td>${esc(r.item.remark || '')}</td>
         <td class="num">${r.shipped}</td>
         <td class="num">${r.remain}</td>
+        <td class="num">${shippedAmount(r).toFixed(2)}</td>
+        <td class="num">${remainAmount(r).toFixed(2)}</td>
       </tr>`).join('') + `
       <tr style="font-weight:700;background:#faf6ef">
         <td colspan="9">合计</td>
@@ -4540,7 +4554,9 @@ function renderOrderList(){
         <td colspan="3"></td>
         <td class="num">${round2(totalShipped)}</td>
         <td class="num">${round2(totalRemain)}</td>
-      </tr>` : '<tr><td colspan="16"><div class="empty">没有符合筛选条件的订单明细</div></td></tr>';
+        <td class="num">¥${totalShippedAmount.toFixed(2)}</td>
+        <td class="num">¥${totalRemainAmount.toFixed(2)}</td>
+      </tr>` : '<tr><td colspan="18"><div class="empty">没有符合筛选条件的订单明细</div></td></tr>';
   const all = document.getElementById('olAll');
   if(all) all.checked = rows.length > 0 && rows.every(r => olSel.has(r.item.id));
   updateOrderListHint(rows);
@@ -4580,6 +4596,8 @@ function batchOrderListStatus(status){
 function deliveryListRows(){
   const cust = document.getElementById('dvl-customer').value;
   const no = document.getElementById('dvl-no').value.trim();
+  const orderNo = document.getElementById('dvl-ono').value.trim();
+  const name = document.getElementById('dvl-name').value.trim();
   const from = document.getElementById('dvl-from').value;
   const to = document.getElementById('dvl-to').value;
   const status = document.getElementById('dvl-status').value;
@@ -4589,6 +4607,8 @@ function deliveryListRows(){
     deliveryItems.filter(it => it.deliveryId === o.id).forEach((it, idx) => {
       if(cust && o.customerId !== cust) return;
       if(no && !(o.no || '').includes(no)) return;
+      if(orderNo && !(it.orderNo || '').includes(orderNo)) return;
+      if(name && !(it.name || '').includes(name)) return;
       if(from && (o.date || '') < from) return;
       if(to && (o.date || '') > to) return;
       if(status && (it.status || '未收款') !== status) return;
@@ -4621,6 +4641,10 @@ function renderDeliveryList(){
   const totalCollected = rows.reduce((sum, r) => sum + (Number(r.collected) || 0), 0);
   const totalRemain = rows.reduce((sum, r) => sum + (Number(r.remain) || 0), 0);
   const round2 = v => Math.round(v * 100) / 100;
+  const collectedAmount = r => round2((Number(r.collected) || 0) * (Number(r.item.price) || 0));
+  const remainAmount = r => round2((Number(r.remain) || 0) * (Number(r.item.price) || 0));
+  const totalCollectedAmount = rows.reduce((sum, r) => sum + collectedAmount(r), 0);
+  const totalRemainAmount = rows.reduce((sum, r) => sum + remainAmount(r), 0);
   body.innerHTML = rows.length ? rows.map(r => `
       <tr>
         <td><input type="checkbox" ${dvlSel.has(r.item.id) ? 'checked' : ''} onclick="toggleDeliveryListRow('${esc(r.item.id)}', this.checked)"></td>
@@ -4640,6 +4664,8 @@ function renderDeliveryList(){
         <td>${esc(r.item.remark || '')}</td>
         <td class="num">${r.collected}</td>
         <td class="num">${r.remain}</td>
+        <td class="num">${collectedAmount(r).toFixed(2)}</td>
+        <td class="num">${remainAmount(r).toFixed(2)}</td>
       </tr>`).join('') + `
       <tr style="font-weight:700;background:#faf6ef">
         <td colspan="11">合计</td>
@@ -4648,7 +4674,9 @@ function renderDeliveryList(){
         <td colspan="2"></td>
         <td class="num">${round2(totalCollected)}</td>
         <td class="num">${round2(totalRemain)}</td>
-      </tr>` : '<tr><td colspan="17"><div class="empty">没有符合筛选条件的发货明细</div></td></tr>';
+        <td class="num">¥${totalCollectedAmount.toFixed(2)}</td>
+        <td class="num">¥${totalRemainAmount.toFixed(2)}</td>
+      </tr>` : '<tr><td colspan="19"><div class="empty">没有符合筛选条件的发货明细</div></td></tr>';
   const all = document.getElementById('dvlAll');
   if(all) all.checked = rows.length > 0 && rows.every(r => dvlSel.has(r.item.id));
   updateDeliveryListHint(rows);
@@ -4690,13 +4718,16 @@ function batchDeliveryListStatus(status){
 function exportOrderList(){
   const rows = orderListRows();
   if(!rows.length){ toast('当前没有可导出的数据', 'warn'); return; }
-  const data = [['订单号','客户名称','订单日期','订单备注','序号','客户品名','单位','单价（元）','数量','金额（元）','发货日期','行状态','明细备注','已发货数量','未发货数量']];
+  const data = [['订单号','客户名称','订单日期','订单备注','序号','客户品名','单位','单价（元）','数量','金额（元）','发货日期','行状态','明细备注','已发货数量','未发货数量','已发货金额（元）','未发货金额（元）']];
+  const round2 = v => Math.round(v * 100) / 100;
   rows.forEach(r => {
+    const price = Number(r.item.price) || 0;
     data.push([
       r.order.no || '', r.order.customerName || '', r.order.date || '', r.order.remark || '',
       r.seq, r.item.name || '', r.item.unit || '',
-      (Number(r.item.price) || 0).toFixed(2), r.item.qty, (Number(r.item.amount) || 0).toFixed(2),
-      r.item.shipDate || '', r.item.status || '未发货', r.item.remark || '', r.shipped, r.remain
+      price.toFixed(2), r.item.qty, (Number(r.item.amount) || 0).toFixed(2),
+      r.item.shipDate || '', r.item.status || '未发货', r.item.remark || '', r.shipped, r.remain,
+      round2((Number(r.shipped) || 0) * price).toFixed(2), round2((Number(r.remain) || 0) * price).toFixed(2)
     ]);
   });
   downloadCSV('销售订单列表_' + todayStr().replace(/-/g, '') + '.csv', data);
@@ -4722,13 +4753,16 @@ async function deleteSelectedOrderList(){
 function exportDeliveryList(){
   const rows = deliveryListRows();
   if(!rows.length){ toast('当前没有可导出的数据', 'warn'); return; }
-  const data = [['送货单号','客户名称','送货日期','单据备注','序号','来源订单号','来源序号','客户品名','单位','单价（元）','数量','金额（元）','行状态','明细备注','已收款数量','未收款数量']];
+  const data = [['送货单号','客户名称','送货日期','单据备注','序号','来源订单号','来源序号','客户品名','单位','单价（元）','数量','金额（元）','行状态','明细备注','已收款数量','未收款数量','已收款金额（元）','未收款金额（元）']];
+  const round2 = v => Math.round(v * 100) / 100;
   rows.forEach(r => {
+    const price = Number(r.item.price) || 0;
     data.push([
       r.doc.no || '', r.doc.customerName || '', r.doc.date || '', r.doc.remark || '',
       r.seq, r.item.orderNo || '', r.item.seqNo || '', r.item.name || '', r.item.unit || '',
-      (Number(r.item.price) || 0).toFixed(2), r.item.qty, (Number(r.item.amount) || 0).toFixed(2),
-      r.item.status || '未收款', r.item.remark || '', r.collected, r.remain
+      price.toFixed(2), r.item.qty, (Number(r.item.amount) || 0).toFixed(2),
+      r.item.status || '未收款', r.item.remark || '', r.collected, r.remain,
+      round2((Number(r.collected) || 0) * price).toFixed(2), round2((Number(r.remain) || 0) * price).toFixed(2)
     ]);
   });
   downloadCSV('发货单列表_' + todayStr().replace(/-/g, '') + '.csv', data);
@@ -4823,14 +4857,14 @@ function openDeliveryPrintWindow(id){
     <tbody>${bodyRows}
       <tr class="total-row">
         <td colspan="2">总金额</td>
-        <td colspan="3">人民币：${esc(rmbUpper(total))}</td>
+        <td colspan="3">人民币大写：${esc(rmbUpper(total))}</td>
         <td>¥${total.toFixed(2)}</td>
       </tr>
     </tbody>
   </table>
   <div class="sign">
-    <span>收货单位：______________________</span>
-    <span>送货单位：（盖章）______________________</span>
+    <span>收货单位：________________</span>
+    <span>送货单位经手人：（盖章）_________________</span>
   </div>
 </div>
 </body>
