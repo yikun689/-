@@ -408,7 +408,7 @@ html.unlocked #lockMask{display:none}
   <!-- 生产车间基础表 -->
   <section class="panel" id="panel-dept">
     <h2 class="panel-title">生产车间基础表</h2>
-    <p class="panel-desc">登记公司现有的生产车间，报工单将按此列表展示车间。</p>
+    <p class="panel-desc"></p>
 
     <div class="form-card">
       <h3 id="deptFormTitle">新增记录<span>同一生产车间不可重复</span></h3>
@@ -621,7 +621,7 @@ html.unlocked #lockMask{display:none}
       </div>
     </div>
     <div class="nav-group">
-      <div class="nav-group-title">汇总查询<span>跨单据筛选、批量处理与导出</span></div>
+      <div class="nav-group-title">明细查询<span>跨单据筛选、批量处理与导出</span></div>
       <div class="nav-grid">
         <button type="button" class="nav-card" onclick="openSalesOrderListWindow()">
           <span class="nav-name">销售订单列表</span>
@@ -4477,7 +4477,7 @@ async function delReceiptItem(id){
   toast('已删除该条收款明细');
 }
 
-/* ---------- 销售订单列表 / 发货单列表（汇总查询） ---------- */
+/* ---------- 销售订单列表 / 发货单列表（明细查询） ---------- */
 function openSalesOrderListWindow(){
   const base = location.href.split('#')[0].split('?')[0];
   window.open(base + '?table=orderlist&_t=' + Date.now() + authQuery(), '_blank', 'width=1320,height=900');
