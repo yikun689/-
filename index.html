@@ -76,10 +76,6 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .nav-row .sum-items.none{color:var(--muted)}
 .rp-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .rp-crumb{font-size:12px;color:var(--muted)}
-.rp-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:0 0 20px}
-.rp-stat .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.rp-stat .stat b{display:block;font-size:17px;font-weight:700;line-height:1.25}
-.rp-stat .stat span{font-size:11.5px;color:var(--muted)}
 .worker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
 .worker-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .worker-head .tag{font-size:11px;padding:2px 8px}
@@ -92,6 +88,7 @@ body.standalone #panel-reportview{margin-top:0;padding-top:0;border-top:0}
 .nav-grid.five .nav-card .nav-sub{margin-bottom:8px}
 .nav-grid.five .nav-card .nav-meta{font-size:12px}
 .nav-grid.keep{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.nav-grid.wide{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .nav-grid.nextline{margin-top:14px}
 .nav-card{appearance:none;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--radius);padding:18px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
@@ -288,7 +285,7 @@ html.unlocked #lockMask{display:none}
   <!-- 产品工序工价基础表 -->
   <section class="panel" id="panel-price">
     <h2 class="panel-title">产品工序工价基础表</h2>
-    <p class="panel-desc">序号自动编码，从 1 开始；每板/每斗为整数，工价统一保留两位小数。</p>
+    <p class="panel-desc">序号自动编码；工价保留两位小数。</p>
 
     <div class="form-card">
       <h3 id="formTitle">新增记录<span>序号由系统自动生成</span></h3>
@@ -345,7 +342,7 @@ html.unlocked #lockMask{display:none}
   <!-- 车间工人基础表 -->
   <section class="panel" id="panel-worker">
     <h2 class="panel-title">车间工人基础表</h2>
-    <p class="panel-desc">登记各生产车间所属的工人，供报工登记时选择。</p>
+    <p class="panel-desc">维护各车间的工人与工序。</p>
 
     <div class="form-card">
       <h3 id="workerFormTitle">新增记录<span>同一车间同一工序下工人不可重复</span></h3>
@@ -492,7 +489,7 @@ html.unlocked #lockMask{display:none}
   <!-- 客户价目表 -->
   <section class="panel" id="panel-customer">
     <h2 class="panel-title">客户价目表</h2>
-    <p class="panel-desc">先登记客户价目单表头（客户名称、日期、备注），再在下方维护该客户的品名、单位与单价明细。</p>
+    <p class="panel-desc">先登记客户，再维护品名、单位与单价明细。</p>
 
     <div class="form-card">
       <h3 id="custFormTitle">新增客户价目单<span></span></h3>
@@ -605,17 +602,17 @@ html.unlocked #lockMask{display:none}
       <div class="nav-grid">
         <button type="button" class="nav-card" onclick="openSalesWindow('#soFormCard')">
           <span class="nav-name">销售订单</span>
-          <span class="nav-sub">订单号自动编号 · 客户名称 · 订单日期 · 备注</span>
+          <span class="nav-sub">订单号自动编号</span>
           <span class="nav-meta" id="soCountMeta">共 0 张订单 ›</span>
         </button>
         <button type="button" class="nav-card" onclick="openDeliveryWindow('#dcFormCard')">
           <span class="nav-name">送货单</span>
-          <span class="nav-sub">送货单号自动编号 · 客户名称 · 送货日期 · 发货明细</span>
+          <span class="nav-sub">送货单号自动编号</span>
           <span class="nav-meta" id="dcCountMeta">共 0 张送货单 ›</span>
         </button>
         <button type="button" class="nav-card" onclick="openReceiptWindow('#rcFormCard')">
           <span class="nav-name">收款单</span>
-          <span class="nav-sub">收款单号自动编号 · 客户名称 · 收款日期 · 收款明细</span>
+          <span class="nav-sub">收款单号自动编号</span>
           <span class="nav-meta" id="rcCountMeta">共 0 张收款单 ›</span>
         </button>
       </div>
@@ -625,12 +622,12 @@ html.unlocked #lockMask{display:none}
       <div class="nav-grid">
         <button type="button" class="nav-card" onclick="openSalesOrderListWindow()">
           <span class="nav-name">销售订单列表</span>
-          <span class="nav-sub">客户 / 订单号 / 品名 / 日期 / 行状态筛选 · 已发货与未发货数量、金额 · 批量改行状态</span>
+          <span class="nav-sub">筛选 · 批量改状态 · 导出</span>
           <span class="nav-meta" id="olCountMeta">进入列表 ›</span>
         </button>
         <button type="button" class="nav-card" onclick="openDeliveryListWindow()">
           <span class="nav-name">发货单列表</span>
-          <span class="nav-sub">客户 / 送货单号 / 来源订单号 / 品名 / 日期 / 行状态筛选 · 已收款与未收款数量、金额</span>
+          <span class="nav-sub">筛选 · 批量改状态 · 导出</span>
           <span class="nav-meta" id="dvlCountMeta">进入列表 ›</span>
         </button>
       </div>
@@ -649,7 +646,7 @@ html.unlocked #lockMask{display:none}
     <div class="nav-grid">
       <button type="button" class="nav-card" onclick="openBaseWindow('saleshome')">
         <span class="nav-name">销售发货</span>
-        <span class="nav-sub">销售订单 · 送货单 · 收款单 · 订单与发货单汇总查询</span>
+        <span class="nav-sub">订单、发货与收款单据管理</span>
         <span class="nav-meta">进入菜单 ›</span>
       </button>
     </div>
@@ -662,7 +659,7 @@ html.unlocked #lockMask{display:none}
   <!-- 车间产量汇总表 -->
   <section class="panel" id="panel-query">
     <h2 class="panel-title">车间产量汇总表</h2>
-    <p class="panel-desc">按生产车间、工人、品名及报工日期范围筛选，列表按「工人 + 车间 + 工序 + 品名 + 报工日期」显示，并含分组小计与合计。</p>
+    <p class="panel-desc">按车间、工序、工人、品名与日期筛选，含分组小计与合计。</p>
 
     <div class="form-card">
       <h3>筛选条件<span>选择后结果即时更新</span></h3>
@@ -725,7 +722,7 @@ html.unlocked #lockMask{display:none}
   <!-- 工资表 -->
   <section class="panel" id="panel-salary">
     <h2 class="panel-title">工资表</h2>
-    <p class="panel-desc">按生产车间、工序、工人及报工日期范围统计每位工人的报工明细与应发工资，工资 = 报工金额合计。</p>
+    <p class="panel-desc">统计每位工人的报工明细与应发工资。</p>
 
     <div class="form-card">
       <h3>筛选条件<span>选择后结果即时更新</span></h3>
@@ -785,7 +782,7 @@ html.unlocked #lockMask{display:none}
   <!-- 报工单列表 -->
   <section class="panel" id="panel-reportlist">
     <h2 class="panel-title">报工单列表</h2>
-    <p class="panel-desc">按表头筛选工人、生产车间、工序、品名及报工日期范围，可勾选多条批量删除、批量修改品名或批量修改备注。</p>
+    <p class="panel-desc">支持筛选、批量修改与导出。</p>
 
     <div class="list-head">
       <h3>报工明细</h3>
@@ -839,7 +836,7 @@ html.unlocked #lockMask{display:none}
   <!-- 产品数量核对表 -->
   <section class="panel" id="panel-prodcheck">
     <h2 class="panel-title">产品数量核对表</h2>
-    <p class="panel-desc">按报工日期范围、生产车间与品名筛选，结果以「品名」为行、「工序」为列，汇总每道工序的总数量。</p>
+    <p class="panel-desc">以品名为行、工序为列汇总总数量。</p>
 
     <div class="form-card">
       <h3>筛选条件<span>选择后结果即时更新</span></h3>
@@ -879,7 +876,7 @@ html.unlocked #lockMask{display:none}
   <!-- 销售订单（二级窗口：新增表单 + 订单列表同窗口） -->
   <section class="panel" id="panel-salesmanage">
     <h2 class="panel-title">销售订单</h2>
-    <p class="panel-desc">订单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号；点击列表中的订单号或「维护明细」，在新窗口录入品名、单价、数量与发货信息。</p>
+    <p class="panel-desc">订单号自动编号；点击订单号或「维护明细」进入明细维护。</p>
 
     <div class="form-card" id="soFormCard">
       <h3 id="soFormTitle">新增销售订单<span>订单号自动生成</span></h3>
@@ -1016,7 +1013,7 @@ html.unlocked #lockMask{display:none}
   <!-- 送货单（二级窗口：新增表单 + 送货单列表同窗口） -->
   <section class="panel" id="panel-delivery">
     <h2 class="panel-title">送货单</h2>
-    <p class="panel-desc">送货单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号；在列表中点「维护明细」在新窗口录入发货明细，明细只能参照未发货状态的销售订单行。</p>
+    <p class="panel-desc">送货单号自动编号；「维护明细」中参照未发货的订单行。</p>
 
     <div class="form-card" id="dcFormCard">
       <h3 id="dcFormTitle">新增送货单<span>送货单号自动生成</span></h3>
@@ -1161,7 +1158,7 @@ html.unlocked #lockMask{display:none}
   <!-- 销售订单列表（销售模块二级窗口） -->
   <section class="panel" id="panel-orderlist">
     <h2 class="panel-title">销售订单列表</h2>
-    <p class="panel-desc">按客户名称、订单号、客户品名、订单日期范围、行状态及未发货数量筛选，逐行显示订单表头与明细字段，并计算已发货/未发货的数量与金额；可勾选多行批量修改行状态。</p>
+    <p class="panel-desc">逐行显示订单与明细，可筛选、批量改状态与导出。</p>
 
     <div class="list-head">
       <h3>订单明细</h3>
@@ -1220,7 +1217,7 @@ html.unlocked #lockMask{display:none}
   <!-- 发货单列表（销售模块二级窗口） -->
   <section class="panel" id="panel-dvlist">
     <h2 class="panel-title">发货单列表</h2>
-    <p class="panel-desc">按客户名称、送货单号、来源订单号、客户品名、送货日期范围与行状态筛选，逐行显示送货单表头与发货明细字段；可勾选多行批量修改行状态。</p>
+    <p class="panel-desc">逐行显示送货单与发货明细，可筛选、批量改状态与导出。</p>
 
     <div class="list-head">
       <h3>发货明细</h3>
@@ -1280,7 +1277,7 @@ html.unlocked #lockMask{display:none}
   <!-- 收款单（销售模块二级窗口） -->
   <section class="panel" id="panel-receipt">
     <h2 class="panel-title">收款单</h2>
-    <p class="panel-desc">收款单号保存时按「年月（YYYYMM）+ 3 位流水号」自动编号；在列表中点「维护明细」在新窗口录入收款明细，明细只能参照未收款状态的送货行。</p>
+    <p class="panel-desc">收款单号自动编号；「维护明细」中参照未收款的送货行。</p>
 
     <div class="form-card" id="rcFormCard">
       <h3 id="rcFormTitle">新增收款单<span>收款单号自动生成</span></h3>
@@ -2070,40 +2067,51 @@ function baseHomeHtml(){
       <div class="nav-grid">
         <button type="button" class="nav-card" onclick="openBaseWindow('base')">
           <span class="nav-name">基础数据维护</span>
-          <span class="nav-sub">生产车间基础表 · 工序基础表 · 产品工序工价基础表 · 车间工人基础表 · 客户价目表</span>
-          <span class="nav-meta">进入菜单 ›</span>
+          <span class="nav-sub">5 张基础表维护入口</span>
+          <span class="nav-meta">车间 ${deptRows.length} · 工序 ${procRows.length} · 工价 ${priceRows.length} · 工人 ${workerRows.length} · 客户 ${customerRows.length} ›</span>
         </button>
       </div>`;
   }
+  const baseCount = (rows) => rows.length
+    ? ''
+    : '<span class="tag warn">暂无数据</span>';
   return `
     <h2 class="panel-title">基础数据维护</h2>
     <p class="panel-desc"></p>
-    <div class="nav-grid">
-      <button type="button" class="nav-card" onclick="openBaseWindow('dept')">
-        <span class="nav-name">生产车间基础表</span>
-        <span class="nav-sub">序号 · 生产车间</span>
-        <span class="nav-meta">${deptRows.length} 条记录 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openBaseWindow('proc')">
-        <span class="nav-name">工序基础表</span>
-        <span class="nav-sub">序号 · 工序</span>
-        <span class="nav-meta">${procRows.length} 条记录 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openBaseWindow('price')">
-        <span class="nav-name">产品工序工价基础表</span>
-        <span class="nav-sub">序号 · 品名 · 工序 · 工价</span>
-        <span class="nav-meta">${priceRows.length} 条记录 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openBaseWindow('worker')">
-        <span class="nav-name">车间工人基础表</span>
-        <span class="nav-sub">序号 · 生产车间 · 工序 · 工人 · 是否离职</span>
-        <span class="nav-meta">${workerRows.length} 条记录 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openBaseWindow('customer')">
-        <span class="nav-name">客户价目表</span>
-        <span class="nav-sub">客户名称 · 日期 · 备注 · 客户品名 · 单位 · 单价</span>
-        <span class="nav-meta">${customerRows.length} 条记录 ›</span>
-      </button>
+    <div class="nav-group">
+      <div class="nav-group-title">生产基础<span>车间 · 工序 · 工价 · 工人</span></div>
+      <div class="nav-grid keep">
+        <button type="button" class="nav-card" onclick="openBaseWindow('dept')">
+          <span class="worker-head"><span class="nav-name">生产车间基础表</span>${baseCount(deptRows)}</span>
+          <span class="nav-sub">车间与工人归属来源</span>
+          <span class="nav-meta">${deptRows.length} 个车间 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openBaseWindow('proc')">
+          <span class="worker-head"><span class="nav-name">工序基础表</span>${baseCount(procRows)}</span>
+          <span class="nav-sub">各类工序下拉统一取自此处</span>
+          <span class="nav-meta">${procRows.length} 道工序 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openBaseWindow('price')">
+          <span class="worker-head"><span class="nav-name">产品工序工价基础表</span>${baseCount(priceRows)}</span>
+          <span class="nav-sub">按品名 + 工序带出工价</span>
+          <span class="nav-meta">${priceRows.length} 条记录 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openBaseWindow('worker')">
+          <span class="worker-head"><span class="nav-name">车间工人基础表</span>${baseCount(workerRows)}</span>
+          <span class="nav-sub">决定报工单的工人分组</span>
+          <span class="nav-meta">${workerRows.length} 名工人 ›</span>
+        </button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-title">客户基础<span>客户价目与明细</span></div>
+      <div class="nav-grid keep">
+        <button type="button" class="nav-card" onclick="openBaseWindow('customer')">
+          <span class="worker-head"><span class="nav-name">客户价目表</span>${baseCount(customerRows)}</span>
+          <span class="nav-sub">销售明细的品名与单价来源</span>
+          <span class="nav-meta">${customerRows.length} 家客户 · ${customerItemRows.length} 条明细 ›</span>
+        </button>
+      </div>
     </div>`;
 }
 
@@ -2138,56 +2146,65 @@ function reportViewHomeHtml(){
       <div class="nav-grid">
         <button type="button" class="nav-card" onclick="openBaseWindow('reporthome')">
           <span class="nav-name">报表查看</span>
-          <span class="nav-sub">车间产量汇总表 · 工资表 · 报工单列表 · 产品数量核对表</span>
-          <span class="nav-meta">进入菜单 ›</span>
+          <span class="nav-sub">4 张报表查询与导出</span>
+          <span class="nav-meta">共 ${reportRows.length} 条报工记录 ›</span>
         </button>
       </div>`;
   }
+  const emptyTag = reportRows.length ? '' : '<span class="tag warn">暂无数据</span>';
   return `
     <h2 class="panel-title">报表查看</h2>
-    <p class="panel-desc"></p>
-    <div class="nav-grid">
-      <button type="button" class="nav-card" onclick="openQueryWindow()">
-        <span class="nav-name">车间产量汇总表</span>
-        <span class="nav-sub">按车间 · 工人 · 品名 · 报工日期汇总</span>
-        <span class="nav-meta">查看报表 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openSalaryWindow()">
-        <span class="nav-name">工资表</span>
-        <span class="nav-sub">按车间 · 工序 · 工人 · 日期范围统计</span>
-        <span class="nav-meta">查看报表 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openReportListWindow()">
-        <span class="nav-name">报工单列表</span>
-        <span class="nav-sub">表头筛选 · 批量删除报工单</span>
-        <span class="nav-meta">查看列表 ›</span>
-      </button>
-      <button type="button" class="nav-card" onclick="openProductCheckWindow()">
-        <span class="nav-name">产品数量核对表</span>
-        <span class="nav-sub">行按品名 · 列按工序汇总数量</span>
-        <span class="nav-meta">查看报表 ›</span>
-      </button>
+    <p class="panel-desc">点击卡片在新窗口打开对应报表。</p>
+    <div class="nav-group">
+      <div class="nav-group-title">汇总报表<span>车间产量 · 工资</span></div>
+      <div class="nav-grid wide">
+        <button type="button" class="nav-card" onclick="openQueryWindow()">
+          <span class="worker-head"><span class="nav-name">车间产量汇总表</span>${emptyTag}</span>
+          <span class="nav-sub">分组小计与合计，可导出 CSV</span>
+          <span class="nav-meta">查看报表 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openSalaryWindow()">
+          <span class="worker-head"><span class="nav-name">工资表</span>${emptyTag}</span>
+          <span class="nav-sub">按工人小计并计工资，可导出 CSV</span>
+          <span class="nav-meta">查看报表 ›</span>
+        </button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-title">明细与核对<span>报工单 · 产品数量</span></div>
+      <div class="nav-grid wide">
+        <button type="button" class="nav-card" onclick="openReportListWindow()">
+          <span class="worker-head"><span class="nav-name">报工单列表</span>${emptyTag}</span>
+          <span class="nav-sub">筛选 · 批量操作 · 导出</span>
+          <span class="nav-meta">共 ${reportRows.length} 条报工单 ›</span>
+        </button>
+        <button type="button" class="nav-card" onclick="openProductCheckWindow()">
+          <span class="worker-head"><span class="nav-name">产品数量核对表</span>${emptyTag}</span>
+          <span class="nav-sub">品名 × 工序交叉汇总，可导出 CSV</span>
+          <span class="nav-meta">查看报表 ›</span>
+        </button>
+      </div>
     </div>`;
 }
 
 function openQueryWindow(){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=query&_t=' + Date.now(), '_blank', 'width=1120,height=860');
+  window.open(base + '?table=query&_t=' + Date.now() + authQuery(), '_blank', 'width=1120,height=860');
 }
 
 function openSalaryWindow(){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=salary&_t=' + Date.now(), '_blank', 'width=1120,height=860');
+  window.open(base + '?table=salary&_t=' + Date.now() + authQuery(), '_blank', 'width=1120,height=860');
 }
 
 function openReportListWindow(){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=reportlist&_t=' + Date.now(), '_blank', 'width=1120,height=860');
+  window.open(base + '?table=reportlist&_t=' + Date.now() + authQuery(), '_blank', 'width=1120,height=860');
 }
 
 function openProductCheckWindow(){
   const base = location.href.split('#')[0].split('?')[0];
-  window.open(base + '?table=prodcheck&_t=' + Date.now(), '_blank', 'width=1120,height=860');
+  window.open(base + '?table=prodcheck&_t=' + Date.now() + authQuery(), '_blank', 'width=1120,height=860');
 }
 
 function renderReportViewPanel(){
@@ -5535,23 +5552,10 @@ function reportDeptHtml(){
   /* 名称含「华茂」的车间单独另起一组显示 */
   const normalDepts = DEPTS.filter(d => !String(d || '').includes('华茂'));
   const huamaoDepts = DEPTS.filter(d => String(d || '').includes('华茂'));
-  const sum = DEPTS.reduce((a, d) => {
-    const s = stat(d);
-    a.yester += s.yester; a.today += s.today; a.total += s.total;
-    return a;
-  }, {yester: 0, today: 0, total: 0});
-  const workerTotal = DEPTS.reduce((n, d) => n + (workerCount[d] || 0), 0);
 
   return `
     <h2 class="panel-title">报工单</h2>
     <p class="panel-desc"></p>
-    <div class="rp-stat">
-      <div class="stat"><b>${DEPTS.length}</b><span>生产车间</span></div>
-      <div class="stat"><b>${workerTotal}</b><span>工人</span></div>
-      <div class="stat"><b>${sum.yester}</b><span>昨日报工</span></div>
-      <div class="stat"><b>${sum.today}</b><span>今日报工</span></div>
-      <div class="stat"><b>${sum.total}</b><span>累计报工</span></div>
-    </div>
     ${group('益昆车间', normalDepts)}
     ${group('华茂车间', huamaoDepts)}`;
 }
@@ -5584,10 +5588,6 @@ function reportWorkerHtml(dept){
     if(r.date === yester) s.yester++;
     if(r.date === today) s.today++;
   });
-  const deptStat = Object.values(stat).reduce((a, s) => {
-    a.total += s.total; a.yester += s.yester; a.today += s.today;
-    return a;
-  }, {total: 0, yester: 0, today: 0});
 
   return `
     <div class="rp-bar">
@@ -5596,13 +5596,6 @@ function reportWorkerHtml(dept){
     </div>
     <h2 class="panel-title">${esc(dept)}</h2>
     <p class="panel-desc"></p>
-    <div class="rp-stat">
-      <div class="stat"><b>${list.length}</b><span>工人</span></div>
-      <div class="stat"><b>${groups.size}</b><span>工序分组</span></div>
-      <div class="stat"><b>${deptStat.yester}</b><span>昨日报工</span></div>
-      <div class="stat"><b>${deptStat.today}</b><span>今日报工</span></div>
-      <div class="stat"><b>${deptStat.total}</b><span>累计报工</span></div>
-    </div>
     ${list.length ? [...groups.entries()].map(([proc, ws]) => {
       const gToday = ws.reduce((s, w) => s + ((stat[w.name] || {}).today || 0), 0);
       return `
