@@ -30,15 +30,6 @@ button{font-family:inherit}
 .brand p{margin:1px 0 0;font-size:12px;color:var(--muted)}
 .month-chip{font-size:12.5px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);white-space:nowrap}
 main{max-width:1080px;margin:0 auto;padding:30px 32px 72px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11.5px;letter-spacing:.16em;color:var(--clay);font-weight:700}
-.eyebrow::before{content:'';width:18px;height:2px;border-radius:2px;background:var(--clay)}
-.hero{position:relative;margin-bottom:26px;padding:26px 28px;border:1px solid #ecdcca;border-radius:20px;overflow:hidden;
-  background:radial-gradient(900px 300px at 88% -30%,#fbeee0 0%,rgba(251,238,224,0) 60%),
-    radial-gradient(600px 240px at -6% 120%,#f7ede1 0%,rgba(247,237,225,0) 62%),#fdf8f1}
-.hero::after{content:'';position:absolute;right:-40px;top:-50px;width:230px;height:230px;border-radius:50%;
-  background:radial-gradient(circle at 30% 30%,rgba(180,95,60,.13),rgba(180,95,60,0) 70%)}
-.hero h1{position:relative;margin:0;font-size:clamp(24px,3vw,31px);line-height:1.25;letter-spacing:-.01em}
-.hero .sub{margin:8px 0 0;color:var(--muted);font-size:13.5px;max-width:620px}
 .entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
 .entry{appearance:none;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
@@ -280,11 +271,7 @@ html.unlocked #lockMask{display:none}
 </header>
 
 <main>
-  <section class="hero" id="hero">
-    <p class="eyebrow">PRODUCTION TRACKING</p>
-    <h1>各部门产量与登记进度</h1>
-  
-  </section>
+
 
   <!-- 基础数据维护 -->
   <section class="panel" id="panel-base">
@@ -2020,7 +2007,8 @@ function setupMode(){
     return;
   }
   document.body.classList.add('standalone');
-  document.getElementById('hero').style.display = 'none';
+  const heroEl = document.getElementById('hero');
+  if(heroEl) heroEl.style.display = 'none';
   if(STANDALONE === 'report'){
     document.getElementById('panel-report').classList.add('active');
   }else if(STANDALONE === 'salesorder'){
